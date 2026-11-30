@@ -1,6 +1,6 @@
 /* ============================================================================
-   DINO QUEST · 3D Stylized RPG Equipment System (49 Items across 7 Slots + 8 Sets)
-   - 31 studio-grade 3D transparent PNG gear sprites + 6 mini-pet companions
+   DINO QUEST · 3D Stylized RPG Equipment System (50 Items across 7 Slots + 8 Sets)
+   - 31 studio-grade 3D transparent PNG gear sprites + 7 mini-pet companions
      + 6 animated SVG auras + 6 scenic stages + 8 pure-cosmetic equipment sets
    - Unlocked automatically via quests, all-clears, streaks, bosses, and dino collection!
    ============================================================================ */
@@ -634,7 +634,7 @@ window.DINO_GEAR = (function () {
       tint: "rgba(251, 191, 36, 0.42)"
     },
 
-    /* ===================== PET (미니 펫 · 동반자 · 6종) ===================== */
+    /* ===================== PET (미니 펫 · 동반자 · 7종) ===================== */
     {
       id: "pet_ptero",
       slot: "pet",
@@ -706,6 +706,23 @@ window.DINO_GEAR = (function () {
       metric: s => (s.unlockedDinos.length >= 9 ? 70 : s.totalQuestsClaimed),
       sprite: "./assets/sprites/pets/pet_dragon.png",
       glow: "rgba(251, 191, 36, 0.72)"
+    },
+    {
+      id: "pet_heukbaek",
+      slot: "pet",
+      name: "흑백 쌍검 무사",
+      icon: "⚔️",
+      rarity: "legendary",
+      condText: "퀘스트 120개 완료 (또는 공룡 12마리 완성)",
+      target: 120,
+      metric: s => (s.unlockedDinos.length >= 12 ? 120 : s.totalQuestsClaimed),
+      sprite: "./assets/sprites/pets/pet_heukbaek.png",
+      glow: "rgba(226, 232, 240, 0.85)",
+      speeches: [
+        "백의 빛과 흑의 그림자! 흑백 쌍검 무사와 함께라면 천하무적이야! ⚔️",
+        "흑백 쌍검 무사가 두 자루 검으로 오늘 숙제를 완벽하게 수호하고 있어! ☯️",
+        "전설의 흑백 쌍검 무사 출격! 어떤 어려운 미션도 단칼에 클리어하자! ✨"
+      ]
     }
   ];
 

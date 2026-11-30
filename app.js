@@ -3459,7 +3459,13 @@
     }
     const dPet = dGear.pet && GEAR ? GEAR.getItem(dGear.pet) : null;
     if (dPet) {
-      base.push(`내 단짝 ${dPet.name}랑 함께 탐험하니까 더 신나! 🐾`);
+      if (Array.isArray(dPet.speeches) && dPet.speeches.length > 0) {
+        for (const sl of dPet.speeches) {
+          base.push(String(sl).replace(/지섭/g, childName));
+        }
+      } else {
+        base.push(`내 단짝 ${dPet.name}랑 함께 탐험하니까 더 신나! 🐾`);
+      }
     }
     if (context === "park") {
       if (ui.parkTime === "day") {
