@@ -18,7 +18,7 @@
   const PARK = window.DINO_PARK;
   const { sfx, setMuted, burstConfetti, megaCelebration, flyCoins } = window.DINO_FX;
 
-  const VARIANT_AFFINITY_NEED = 15;
+  const VARIANT_AFFINITY_NEED = 50;
 
   function isBossRaidEnabled(s = state) {
     return Boolean(s && s.settings && s.settings.enableBossRaid);
@@ -91,6 +91,10 @@
   function getDinoAffinity(did, s = state) {
     return Math.max(0, Number(s.dinoAffinity?.[did]) || 0);
   }
+  function hasFedDinoToday(did, s = state) {
+    if (!did) return false;
+    return Boolean(s.dinoFeedDates && s.dinoFeedDates[did] === todayStr());
+  }
   function getDinoDisplayName(d, useVariant = false) {
     return useVariant && d?.variant ? d.variant.name : (d?.name || "");
   }
@@ -115,7 +119,7 @@
       icon: "🍖",
       name: "영양 간식",
       cost: 12,
-      affinity: 3,
+      affinity: 2,
       lines: [
         "우와! 내가 제일 좋아하는 맛이야! 🍖✨",
         "배부르고 든든해! 최고야! 💪❤️",
@@ -127,7 +131,7 @@
       icon: "🍯",
       name: "황금 호박 젤리",
       cost: 20,
-      affinity: 5,
+      affinity: 3,
       lines: [
         "반짝반짝 황금 젤리!! 정말 사랑해! 🍯💛",
         "호감도가 쑥쑥 올라가는 기분이야!! ✨❤️",
@@ -142,7 +146,8 @@
     if (!Array.isArray(state.unlockedVariants)) state.unlockedVariants = [];
     const next = (Number(state.dinoAffinity[did]) || 0) + pts;
     state.dinoAffinity[did] = next;
-    if (next >= VARIANT_AFFINITY_NEED && !state.unlockedVariants.includes(did)) {
+    const baseOwned = Array.isArray(state.unlockedDinos) && state.unlockedDinos.includes(did);
+    if (baseOwned && next >= VARIANT_AFFINITY_NEED && !state.unlockedVariants.includes(did)) {
       state.unlockedVariants.push(did);
       return getDino(did);
     }
@@ -470,6 +475,7 @@
       unlockedDinos: ["trex"],
       unlockedVariants: [],
       dinoAffinity: {},
+      dinoFeedDates: {},
       activeVariants: {},
       partnerDino: "trex",
       equippedGear: { head: "hat_explorer", face: null, back: null, hand: null, aura: null, stage: null },
@@ -538,6 +544,7 @@
     if (!Array.isArray(s.unlockedVariants)) s.unlockedVariants = [];
     s.unlockedVariants = s.unlockedVariants.filter(id => validDinoIds.has(id));
     if (!s.dinoAffinity || typeof s.dinoAffinity !== "object") s.dinoAffinity = {};
+    if (!s.dinoFeedDates || typeof s.dinoFeedDates !== "object") s.dinoFeedDates = {};
     if (!s.activeVariants || typeof s.activeVariants !== "object") s.activeVariants = {};
     if (!["math", "hold", "pin"].includes(s.settings.reviewAuthMode)) {
       s.settings.reviewAuthMode = "math";
@@ -1388,6 +1395,11 @@
     const d = getDino(did);
     const food = DINO_FOODS.find(f => f.id === foodId);
     if (!d || !food || !isDinoUnlocked(did)) return;
+    if (hasFedDinoToday(did)) {
+      sfx.error();
+      showToast(`🍽️ ${d.nick}는 오늘 이미 배불러요! 내일 또 먹이를 줄 수 있어요`, 2400);
+      return;
+    }
     if (state.coins < food.cost) {
       sfx.error();
       showToast(`${state.settings.currencyName}이 부족해요! (필요: ${food.cost})`, 2200);
@@ -1396,6 +1408,8 @@
 
     addCoins(-food.cost, `${d.nick} 먹이주기 (${food.name})`);
     state.totalFeeds = (Number(state.totalFeeds) || 0) + 1;
+    if (!state.dinoFeedDates || typeof state.dinoFeedDates !== "object") state.dinoFeedDates = {};
+    state.dinoFeedDates[did] = todayStr();
     const unlockedVar = addDinoAffinity(did, food.affinity);
     saveState();
 
@@ -4397,6 +4411,7 @@
     const useVar = isDinoUsingVariant(d.id);
     const aff = getDinoAffinity(d.id);
     const affPct = Math.min(100, Math.round((aff / VARIANT_AFFINITY_NEED) * 100));
+    const fedToday = hasFedDinoToday(d.id);
 
     return `
       <div class="dq-modal-backdrop" data-act="close-feed-dino">
@@ -4415,10 +4430,11 @@
               <div class="dq-feed-dino-pills">
                 ${unlockedDinos.map(item => {
                   const iVar = isDinoUsingVariant(item.id);
+                  const iFed = hasFedDinoToday(item.id);
                   return `
-                    <button class="dq-mini-dino-btn ${item.id === d.id ? "on" : ""}" data-act="feed-select-dino" data-did="${item.id}">
+                    <button class="dq-mini-dino-btn ${item.id === d.id ? "on" : ""} ${iFed ? "fed" : ""}" data-act="feed-select-dino" data-did="${item.id}">
                       <img src="${item.sprite}" alt="${esc(item.nick)}" ${iVar && item.variant ? `style="filter:${item.variant.filter}"` : ""} />
-                      <span>${iVar ? "✨" : ""}${esc(item.nick)}</span>
+                      <span>${iVar ? "✨" : ""}${esc(item.nick)}${iFed ? " ✓" : ""}</span>
                     </button>
                   `;
                 }).join("")}
@@ -4433,9 +4449,10 @@
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
                   <span style="font-family:'Jua','Noto Sans KR',sans-serif;font-size:20px;color:#fff">${esc(getDinoDisplayName(d, useVar))}</span>
                   <span style="font-size:11.5px;color:var(--teal);font-weight:800">${esc(d.diet)}</span>
+                  ${fedToday ? `<span class="dq-feed-done-tag">🍽️ 오늘 식사 완료</span>` : ""}
                 </div>
                 <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--tx2);margin-bottom:4px">
-                  <span>❤️ 호감도 ${aff}</span>
+                  <span>❤️ 호감도 ${aff} / ${VARIANT_AFFINITY_NEED}</span>
                   <span style="color:var(--gold-hi)">${varUnlocked ? "✨ 스페셜 변이 해금 완료!" : `변이 해금까지 ${Math.max(0, VARIANT_AFFINITY_NEED - aff)} 남음`}</span>
                 </div>
                 <div class="dq-bar" style="height:7px">
@@ -4446,9 +4463,9 @@
 
             <div class="dq-feed-grid">
               ${DINO_FOODS.map(food => {
-                const canAfford = state.coins >= food.cost;
+                const canFeed = !fedToday && state.coins >= food.cost;
                 return `
-                  <button class="dq-feed-card" data-act="feed-dino-item" data-did="${d.id}" data-fid="${food.id}" ${canAfford ? "" : "disabled"}>
+                  <button class="dq-feed-card" data-act="feed-dino-item" data-did="${d.id}" data-fid="${food.id}" ${canFeed ? "" : "disabled"}>
                     <span class="dq-feed-ico">${food.icon}</span>
                     <span class="dq-feed-name">${esc(food.name)}</span>
                     <span class="dq-feed-gain">❤️ 호감도 +${food.affinity}</span>
@@ -4460,9 +4477,14 @@
 
             ${ui.feedSpeech
               ? `<div class="dq-feed-speech">${esc(ui.feedSpeech)}</div>`
-              : `<div style="margin-top:10px;text-align:center;font-size:12px;color:var(--mut);font-weight:700">
-                  ${coinIcon(13)} ${esc(state.settings.currencyName)}으로 맛있는 간식을 사주면 공룡 호감도가 쑥쑥 올라가요!
-                </div>`}
+              : ""}
+            ${fedToday
+              ? `<div class="dq-feed-limit-note">🍽️ ${esc(d.nick)}는 오늘 배불러요! 내일 또 먹이를 줄 수 있어요 (공룡당 하루 1회)</div>`
+              : (!ui.feedSpeech
+                ? `<div style="margin-top:10px;text-align:center;font-size:12px;color:var(--mut);font-weight:700">
+                    ${coinIcon(13)} 공룡당 하루 1번 맛있는 간식을 줄 수 있어요! (숙제를 함께하면 호감도가 더 빨리 올라요)
+                  </div>`
+                : "")}
           </div>
         </div>
       </div>
