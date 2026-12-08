@@ -258,6 +258,36 @@ window.DINO_FX = (function () {
         breathLayer(c, out, { dur: 1.4, delay: 0.02, filterType: "bandpass", cut0: 1050, cutEnd: 340, Q: 1.5, gain: 0.32, attack: 0.1 });
         break;
 
+      case "quetzalcoatlus":
+        // Colossal sky monarch: deep majestic condor/pterosaur booming cry + massive wing wind whoosh
+        vocalLayer(c, out, { type: "sawtooth", f0: 620, fMid: 860, fEnd: 380, dur: 1.15, midAt: 0.24, growlRate: 24, growlDepth: 32, drive: 34, filterType: "bandpass", cut0: 880, cutMid: 1450, cutEnd: 540, Q: 3.2, gain: 0.28, attack: 0.05 });
+        vocalLayer(c, out, { type: "triangle", f0: 310, fMid: 430, fEnd: 210, dur: 1.1, delay: 0.03, midAt: 0.28, growlRate: 16, growlDepth: 14, filterType: "lowpass", cut0: 640, cutEnd: 320, Q: 2.4, gain: 0.26, attack: 0.06 });
+        breathLayer(c, out, { dur: 1.0, delay: 0.04, filterType: "bandpass", cut0: 1100, cutEnd: 340, Q: 1.3, gain: 0.28, attack: 0.08 });
+        break;
+
+      case "rhamphorhynchus":
+        // Agile Jurassic pterosaur: bright playful double aerial chirp + crisp wing flutter
+        [0, 0.22].forEach((dly, i) => {
+          const f = i === 0 ? 1120 : 1340;
+          vocalLayer(c, out, { type: "triangle", f0: f, fMid: f * 1.36, fEnd: f * 0.78, dur: 0.22, delay: dly, midAt: 0.32, growlRate: 46, growlDepth: 42, drive: 18, filterType: "bandpass", cut0: 1500, cutMid: 2300, cutEnd: 1100, Q: 3.6, gain: 0.24, attack: 0.015 });
+          breathLayer(c, out, { dur: 0.18, delay: dly, filterType: "bandpass", cut0: 2400, cutEnd: 1200, Q: 2.0, gain: 0.16, attack: 0.015 });
+        });
+        break;
+
+      case "elasmosaurus":
+        // Graceful ocean plesiosaur: ethereal underwater melodic whale-song resonance + gentle wave
+        vocalLayer(c, out, { type: "sine", f0: 240, fMid: 420, fEnd: 210, dur: 1.55, midAt: 0.42, growlRate: 5.0, growlDepth: 6, filterType: "lowpass", cut0: 520, cutMid: 920, cutEnd: 360, Q: 3.8, gain: 0.34, attack: 0.22, sustainAt: 0.64 });
+        vocalLayer(c, out, { type: "triangle", f0: 120, fMid: 210, fEnd: 105, dur: 1.5, delay: 0.05, midAt: 0.42, growlRate: 4.5, growlDepth: 4, filterType: "lowpass", cut0: 360, cutEnd: 200, Q: 3.0, gain: 0.26, attack: 0.24, sustainAt: 0.62 });
+        breathLayer(c, out, { dur: 1.35, delay: 0.06, filterType: "lowpass", cut0: 620, cutEnd: 220, Q: 2.0, gain: 0.22, attack: 0.2 });
+        break;
+
+      case "archelon":
+        // Ancient giant sea turtle: warm deep resonant ocean hum + bubbly wave breath
+        vocalLayer(c, out, { type: "sawtooth", f0: 78, fMid: 112, fEnd: 64, dur: 1.15, midAt: 0.36, growlRate: 12, growlDepth: 6, drive: 18, filterType: "lowpass", cut0: 260, cutMid: 420, cutEnd: 170, Q: 2.6, gain: 0.40, attack: 0.12 });
+        vocalLayer(c, out, { type: "sine", f0: 156, fMid: 224, fEnd: 128, dur: 1.05, delay: 0.04, midAt: 0.36, growlRate: 9, growlDepth: 5, filterType: "lowpass", cut0: 380, cutEnd: 190, Q: 3.0, gain: 0.22, attack: 0.12 });
+        breathLayer(c, out, { dur: 0.95, delay: 0.08, filterType: "bandpass", cut0: 720, cutEnd: 260, Q: 2.2, gain: 0.24, attack: 0.12 });
+        break;
+
       default:
         playDinoCall("trex");
     }

@@ -8,7 +8,9 @@
 window.DINO_PARK = (function () {
   /* Habitat positions calibrated to assets/sprites/park/park_diorama.jpg */
   const PARK_SPOTS = {
+    quetzalcoatlus:  { x: 24, y: 17, s: 0.92, motion: "soar",  flip: false, zone: "서쪽 하늘" },
     pteranodon:      { x: 47, y: 16, s: 0.84, motion: "soar",  flip: false, zone: "하늘" },
+    rhamphorhynchus: { x: 70, y: 14, s: 0.78, motion: "soar",  flip: true,  zone: "화산 상공" },
     brachiosaurus:   { x: 52, y: 49, s: 1.00, motion: "roam",  flip: true,  zone: "언덕" },
     parasaurolophus: { x: 40, y: 56, s: 0.86, motion: "roam",  flip: false, zone: "돌길" },
     goldrex:         { x: 60, y: 58, s: 0.94, motion: "roam",  flip: true,  zone: "중앙 초원" },
@@ -19,7 +21,9 @@ window.DINO_PARK = (function () {
     carnotaurus:     { x: 44, y: 82, s: 0.92, motion: "hop",   flip: true,  zone: "남쪽 초원" },
     ankylosaurus:    { x: 56, y: 76, s: 0.84, motion: "roam",  flip: false, zone: "해변 길" },
     spinosaurus:     { x: 69, y: 71, s: 0.96, motion: "swim",  flip: true,  zone: "호숫가" },
-    mosasaurus:      { x: 82, y: 84, s: 0.96, motion: "swim",  flip: true,  zone: "라군 호수" }
+    elasmosaurus:    { x: 73, y: 80, s: 0.92, motion: "swim",  flip: false, zone: "라군 호수" },
+    mosasaurus:      { x: 83, y: 83, s: 0.96, motion: "swim",  flip: true,  zone: "라군 호수" },
+    archelon:        { x: 90, y: 90, s: 0.86, motion: "swim",  flip: true,  zone: "산호 바다" }
   };
 
   /* 6 Iconic Dinosaur Skeleton Exhibits x 5 Anatomical Parts Each = 30 Collectible Fossil Parts */
@@ -171,8 +175,12 @@ window.DINO_PARK = (function () {
     carnotaurus: ["land"],
     goldrex: ["land"],
     spinosaurus: ["land", "water"],
+    archelon: ["water", "land"],
     mosasaurus: ["water"],
-    pteranodon: ["sky", "land"]
+    elasmosaurus: ["water"],
+    pteranodon: ["sky", "land"],
+    quetzalcoatlus: ["sky", "land"],
+    rhamphorhynchus: ["sky", "land"]
   };
 
   function getHabitat(dinoId) {
@@ -192,15 +200,15 @@ window.DINO_PARK = (function () {
   // Friendly refusal lines when the child taps a terrain the dino can't enter
   function getRefusalLine(dinoId, terrain) {
     const hab = getHabitat(dinoId);
-    if (dinoId === "mosasaurus") {
+    if (hab.length === 1 && hab[0] === "water") {
       return terrain === "sky"
         ? "나는 물속에서만 살 수 있어! 하늘은 무리야~ 🌊"
         : "나는 바다 생물이라 땅 위로는 못 올라가! 물로만 갈래 🌊";
     }
-    if (dinoId === "spinosaurus") {
+    if (hab.includes("water") && hab.includes("land") && !hab.includes("sky")) {
       return "나는 헤엄은 잘 쳐도 하늘은 못 날아! 땅이나 물로 가자 🌊";
     }
-    if (dinoId === "pteranodon") {
+    if (hab.includes("sky") && !hab.includes("water")) {
       return "물에 빠지면 날개가 젖어서 못 날아! 하늘이나 땅으로 갈래 🪶";
     }
     if (hab.length === 1 && hab[0] === "land") {

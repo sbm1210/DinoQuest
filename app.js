@@ -291,9 +291,11 @@
         { id: "dinos_3", icon: "🦕", title: "공룡 친구 3종", desc: "공룡 도감에 3종 모으기", reward: 30, target: 3 },
         { id: "dinos_6", icon: "🦖", title: "쥬라기 공원 관장", desc: "공룡 도감에 6종 모으기", reward: 60, target: 6 },
         { id: "dinos_9", icon: "🌋", title: "공룡 탐험대장", desc: "공룡 도감에 9종 모으기", reward: 100, target: 9 },
-        { id: "dinos_12", icon: "💎", title: "기본 도감 12종 정복!", desc: "공룡 도감 12종 모으기", reward: 200, target: 12 },
+        { id: "dinos_12", icon: "💎", title: "공룡 도감 12종 달성!", desc: "공룡 도감 12종 모으기", reward: 200, target: 12 },
+        { id: "dinos_16", icon: "🌊", title: "기본 도감 16종 정복!", desc: "육지·하늘·바다 공룡 16종 모으기", reward: 240, target: 16 },
         { id: "dinos_18", icon: "✨", title: "스페셜 변이 탐험가", desc: "색변이 포함 공룡 18종 모으기", reward: 220, target: 18 },
-        { id: "dinos_24", icon: "🌈", title: "24종 공룡 완전 정복!", desc: "기본 12종 + 스페셜 변이 12종 모두 수집", reward: 350, target: 24 }
+        { id: "dinos_24", icon: "🌟", title: "24종 대탐험 마스터!", desc: "색변이 포함 공룡 24종 모으기", reward: 300, target: 24 },
+        { id: "dinos_32", icon: "🌈", title: "32종 공룡 완전 정복!", desc: "기본 16종 + 스페셜 변이 16종 모두 수집", reward: 400, target: 32 }
       ]
     },
     {
@@ -3336,8 +3338,9 @@
      MY JURASSIC PARK DIORAMA & DINOSAUR FOSSIL MUSEUM VIEW
      ============================================================================ */
   function getTerrainMotion(dinoId, baseMotion, terrain) {
-    if (dinoId === "pteranodon") return terrain === "sky" ? "soar" : "hop";
-    if (dinoId === "spinosaurus") return terrain === "water" ? "swim" : "roam";
+    const hab = PARK?.getHabitat ? PARK.getHabitat(dinoId) : ["land"];
+    if (hab.includes("sky")) return terrain === "sky" ? "soar" : "hop";
+    if (hab.includes("water") && hab.includes("land")) return terrain === "water" ? "swim" : "roam";
     return baseMotion;
   }
 
@@ -6553,11 +6556,19 @@
       /* Admin Shop & Coin Adjust */
       case "quick-coin": {
         const delta = Number(btn.dataset.delta) || 0;
+        if (delta === 0) break;
         const reason = (document.getElementById("adj-reason")?.value || "").trim() || "부모님 깜짝 칭찬 보너스!";
+        const curName = state.settings.currencyName;
+        const nextCoins = Math.max(0, state.coins + delta);
+        const sign = delta > 0 ? "+" : "";
+        const actionLabel = delta > 0 ? "지급" : "차감";
+        if (!window.confirm(`${sign}${delta} ${curName}을(를) ${actionLabel}할까요?\n\n• 사유: ${reason}\n• 보유 코인: ${state.coins.toLocaleString()} → ${nextCoins.toLocaleString()}`)) {
+          break;
+        }
         addCoins(delta, reason);
         saveState();
         sfx.coin();
-        showToast(`🪙 ${delta >= 0 ? "+" : ""}${delta} ${state.settings.currencyName} 반영됨!`);
+        showToast(`🪙 ${sign}${delta} ${curName} 반영됨!`);
         render();
         break;
       }
@@ -6565,10 +6576,17 @@
         const delta = Number(document.getElementById("adj-amount")?.value) || 0;
         if (delta === 0) return;
         const reason = (document.getElementById("adj-reason")?.value || "").trim() || (delta > 0 ? "부모님 보너스 지급" : "부모님 코인 조정");
+        const curName = state.settings.currencyName;
+        const nextCoins = Math.max(0, state.coins + delta);
+        const sign = delta > 0 ? "+" : "";
+        const actionLabel = delta > 0 ? "지급" : "차감";
+        if (!window.confirm(`${sign}${delta} ${curName}을(를) ${actionLabel}할까요?\n\n• 사유: ${reason}\n• 보유 코인: ${state.coins.toLocaleString()} → ${nextCoins.toLocaleString()}`)) {
+          break;
+        }
         addCoins(delta, reason);
         saveState();
         sfx.coin();
-        showToast(`🪙 ${delta >= 0 ? "+" : ""}${delta} ${state.settings.currencyName} 반영됨!`);
+        showToast(`🪙 ${sign}${delta} ${curName} 반영됨!`);
         render();
         break;
       }

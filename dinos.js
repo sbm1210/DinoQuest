@@ -1,5 +1,5 @@
 /* ============================================================================
-   DINO QUEST · 12 High-Detail 3D SD Dinosaur Sprites & Gear Anchor System
+   DINO QUEST · 16 High-Detail 3D SD Dinosaur Sprites & Gear Anchor System
    - High-resolution transparent PNG sprites with breathing, roaring & jump FX
    - Precision 2-point anatomical landmark gear solver (head, face, back, aura)
    ============================================================================ */
@@ -168,7 +168,8 @@ window.DINO_DATA = (function () {
       gearOverrides: {
         hat_bandana: { dx: 1, dy: 2, dr: 4, s: 0.88, sy: 0.94 },
         hat_crown: { dx: 4, dy: 2, dr: 6, s: 0.94 },
-        hat_astronaut: { dx: 2, dy: 6, s: 1.12 }
+        hat_astronaut: { dx: 2, dy: 6, s: 1.12 },
+        hat_mecha_helm: { dx: 2, dy: 5, s: 1.12 }
       }
     },
 
@@ -280,7 +281,8 @@ window.DINO_DATA = (function () {
       gearOverrides: {
         hat_bandana: { dx: -4, dy: 1, dr: 6, s: 0.92, sy: 0.96 },
         hat_crown: { dx: -1, dy: 2, dr: 4, s: 0.94 },
-        hat_astronaut: { dx: 4, dy: -1, s: 1.12 }
+        hat_astronaut: { dx: 4, dy: -1, s: 1.12 },
+        hat_mecha_helm: { dx: 4, dy: -1, s: 1.12 }
       }
     },
 
@@ -336,7 +338,8 @@ window.DINO_DATA = (function () {
       gearOverrides: {
         hat_bandana: { dx: -3, dy: 2, dr: 10, s: 0.86, sy: 0.90 },
         hat_crown: { dx: 1, dy: 0, dr: 10, s: 0.90 },
-        hat_astronaut: { dx: 4, dy: 4, s: 1.16 }
+        hat_astronaut: { dx: 4, dy: 4, s: 1.16 },
+        hat_mecha_helm: { dx: 4, dy: 4, s: 1.16 }
       }
     },
 
@@ -447,7 +450,8 @@ window.DINO_DATA = (function () {
       gearOverrides: {
         hat_bandana: { dx: -2, dy: 3, dr: 10, s: 0.90, sy: 0.94 },
         hat_crown: { dx: 0, dy: 2, dr: 10, s: 0.92 },
-        hat_astronaut: { dx: 4, dy: 7, s: 1.18 }
+        hat_astronaut: { dx: 4, dy: 7, s: 1.18 },
+        hat_mecha_helm: { dx: 4, dy: 6, s: 1.18 }
       }
     },
 
@@ -503,7 +507,8 @@ window.DINO_DATA = (function () {
       gearOverrides: {
         hat_bandana: { dx: -1, dy: 1, dr: 6, s: 0.86, sy: 0.88 },
         hat_crown: { dx: 0, dy: 6, dr: 4, s: 0.92 },
-        hat_astronaut: { dx: 6, dy: 3, s: 1.24 }
+        hat_astronaut: { dx: 6, dy: 3, s: 1.24 },
+        hat_mecha_helm: { dx: 6, dy: 3, s: 1.22 }
       }
     },
 
@@ -614,7 +619,8 @@ window.DINO_DATA = (function () {
       gearOverrides: {
         hat_bandana: { dx: 0, dy: -1, dr: 4, s: 0.88, sy: 0.84 },
         hat_crown: { dx: 1, dy: 6, dr: 6, s: 0.92 },
-        hat_astronaut: { dx: 6, dy: 4, s: 1.24 }
+        hat_astronaut: { dx: 6, dy: 4, s: 1.24 },
+        hat_mecha_helm: { dx: 6, dy: 4, s: 1.22 }
       }
     },
 
@@ -670,6 +676,232 @@ window.DINO_DATA = (function () {
       gearOverrides: {
         hat_bandana: { dx: -2, dy: 4, dr: 4, s: 0.96, sy: 0.94 },
         hat_crown: { dx: 0, dy: 2, dr: 2, s: 0.94 }
+      }
+    },
+
+    /* 13. QUETZALCOATLUS (Sky · Rare) */
+    {
+      id: "quetzalcoatlus",
+      name: "케찰코아틀루스",
+      nick: "케찰코",
+      rarity: "rare",
+      rarityLabel: "희귀",
+      color: "#fb923c",
+      era: "백악기 후기",
+      diet: "하늘 최상위 포식자",
+      specs: "날개폭 약 11m · 사상 최대 익룡",
+      soundDesc: "넓은 하늘을 울리는 장엄한 대형 맹금류 포효와 거대한 날개 바람 소리",
+      fact: "날개를 펼치면 전투기만큼 거대하고, 땅에 서면 기린만큼 키가 컸던 지구 역사상 가장 큰 하늘의 제왕 익룡이에요!",
+      cheer: ["하늘의 제왕 케찰코와 함께 높이 날아오르자!", "거대한 날개로 오늘 숙제도 단숨에 돌파!", "위에서 지켜보고 있어! 오늘도 퍼펙트 클리어!"],
+      parkLines: [
+        "날개를 활짝 펴면 무려 11미터! 공원 하늘은 내 무대야 ☀️",
+        "기린만큼 키가 커서 땅에 내려와도 엄청 듬직하지! 🦒",
+        "프테라랑 구름 위에서 누가 더 멀리 활공하나 시합 중이야 ☁️",
+        "내 이름은 깃털 달린 신 '케찰코아틀'에서 왔대! 멋지지? ✨",
+        "따뜻한 상승기류 타고 저기 화산 꼭대기까지 다녀올까? 🌋",
+        "어느 하늘로 날아가 볼까? 구름 위나 초원을 톡 눌러줘! 🐾",
+        "날개가 커서 한 번만 퍼덕여도 바람이 쏴아~ 불어와! 🌬️",
+        "호수 위를 날다 보면 엘라스모랑 아르켈론이 인사해 줘! 👋",
+        "높은 곳에서 보니까 오늘 숙제도 아주 쉬워 보이는데? 😎",
+        "하늘의 제왕 케찰코, 오늘도 공원 상공 순찰 이상 무! 👑"
+      ],
+      sprite: "./assets/sprites/dinos/quetzalcoatlus.png",
+      variant: {
+        name: "아이스 사파이어 케찰코",
+        nick: "사파이어 케찰코",
+        badge: "❄️ 설원 변이",
+        color: "#38bdf8",
+        filter: "hue-rotate(175deg) saturate(1.28) contrast(1.06) brightness(1.03)"
+      },
+      anchors: {
+        head: { x: 132, y: 40, r: 0, s: 0.78 },
+        face: { x: 141, y: 58, r: 2, s: 0.74 },
+        back: { x: 96, y: 108, r: -10, s: 0.82 },
+        roar: { x: 184, y: 74 }
+      },
+      landmarks: {
+        skullL: [114, 52], skullR: [150, 50],
+        eye1: [130, 58], eye2: [152, 57],
+        shield: [116, 130, -8, 0.50],
+        hand: [114, 138, 22, 0.78],
+        neck: [124, 108, 30, 0.94],
+        pack: [102, 106, 28, 0.82],
+        wing: [110, 108, 2, 0.90]
+      },
+      gearOverrides: {
+        hat_bandana: { dx: -1, dy: 2, dr: 4, s: 0.90, sy: 0.92 },
+        hat_crown: { dx: 1, dy: 1, dr: 4, s: 0.92 },
+        hat_astronaut: { dx: 5, dy: 4, s: 1.16 },
+        hat_mecha_helm: { dx: 5, dy: 4, s: 1.16 }
+      }
+    },
+
+    /* 14. RHAMPHORHYNCHUS (Sky · Common) */
+    {
+      id: "rhamphorhynchus",
+      name: "람포린쿠스",
+      nick: "람포",
+      rarity: "common",
+      rarityLabel: "일반",
+      color: "#c084fc",
+      era: "쥐라기 후기",
+      diet: "민첩 어식 익룡",
+      specs: "날개폭 약 1.8m · 다이아몬드 꼬리 날개",
+      soundDesc: "경쾌하고 날렵하게 두 번 울리는 꼬마 익룡의 높은 울음소리",
+      fact: "긴 꼬리 끝에 다이아몬드 모양의 방향타 날개가 달려 있어 하늘에서 곡예비행을 하며 물고기를 낚아채던 쥐라기 익룡이에요!",
+      cheer: ["슉슉! 곡예비행처럼 빠르고 신나게 클리어!", "꼬마 익룡 람포가 옆에서 응원 날갯짓 중!", "재빠른 집중력으로 오늘 숙제 뚝딱 해치우자!"],
+      parkLines: [
+        "내 긴 꼬리 끝 다이아몬드 날개 봐! 비행기 방향타처럼 휙휙~ 💎",
+        "몸집은 작아도 하늘에서 공중제비는 내가 공원 1등이야! 🤸",
+        "뾰족뾰족 귀여운 이빨로 수면 위 물고기를 쏙~ 낚아채지! 🐟",
+        "케찰코 형님 날개 아래로 슝~ 지나가는 게 제일 재밌어! 😜",
+        "머리 볏이 없어서 어떤 모자를 써도 찰떡같이 어울린다고! 🎩",
+        "어디로 잽싸게 날아가 볼까? 하늘이나 초원을 톡 눌러줘! 🐾",
+        "프테라보다 훨씬 옛날 쥐라기 시대에 살았던 선배 익룡이야! ⏳",
+        "반짝반짝 별빛 아래서 밤비행하면 기분이 최고야~ ✨",
+        "오늘도 가볍게 폴짝 날아올라서 미션 클리어해 보자! 🚀",
+        "라군 호수 위에서 물장구 구경하는 중이야~ 🌊"
+      ],
+      sprite: "./assets/sprites/dinos/rhamphorhynchus.png",
+      variant: {
+        name: "골든 스타 람포",
+        nick: "골든 람포",
+        badge: "⭐ 황금 변이",
+        color: "#fbbf24",
+        filter: "hue-rotate(138deg) saturate(1.32) contrast(1.05) brightness(1.04)"
+      },
+      anchors: {
+        head: { x: 130, y: 64, r: 4, s: 0.74 },
+        face: { x: 140, y: 84, r: 4, s: 0.72 },
+        back: { x: 94, y: 116, r: -10, s: 0.78 },
+        roar: { x: 184, y: 100 }
+      },
+      landmarks: {
+        skullL: [112, 74], skullR: [148, 76],
+        eye1: [128, 84], eye2: [152, 85],
+        shield: [116, 134, -8, 0.48],
+        hand: [116, 144, 24, 0.74],
+        neck: [118, 114, 30, 0.88],
+        pack: [92, 116, 36, 0.76],
+        wing: [104, 114, 2, 0.86]
+      },
+      gearOverrides: {
+        hat_bandana: { dx: -1, dy: 2, dr: 6, s: 0.90, sy: 0.92 },
+        hat_crown: { dx: 1, dy: 1, dr: 6, s: 0.92 },
+        hat_astronaut: { dx: 4, dy: 3, s: 1.14 },
+        hat_mecha_helm: { dx: 4, dy: 3, s: 1.14 }
+      }
+    },
+
+    /* 15. ELASMOSAURUS (Ocean · Common) */
+    {
+      id: "elasmosaurus",
+      name: "엘라스모사우루스",
+      nick: "엘라스모",
+      rarity: "common",
+      rarityLabel: "일반",
+      color: "#2dd4bf",
+      era: "백악기 후기",
+      diet: "긴 목 해양 파충류",
+      specs: "몸길이 약 14m · 목뼈 71개",
+      soundDesc: "맑고 신비롭게 울려 퍼지는 깊은 바다의 고래 노래 같은 공명음",
+      fact: "몸길이의 절반이 넘는 7m짜리 긴 목에 무려 71개의 목뼈를 가지고 있어, 바닷속 물고기 떼 사이로 고개를 쓱 내밀어 사냥했어요!",
+      cheer: ["우아하게 헤엄치듯 차분하게 오늘 숙제 클리어!", "긴 목으로 목표까지 쭉~ 뻗어 나아가자!", "맑은 바다의 기운으로 집중력 100% 충전!"],
+      parkLines: [
+        "내 목뼈는 무려 71개나 돼! 기린보다 10배는 많지? 🦕",
+        "물 위로 고개만 쏙 내밀면 전설의 호수 괴물 '네시' 같대! 🌊",
+        "네 개의 큰 지느러미로 바닷속을 날아다니듯 우아하게 헤엄쳐~ 🏊",
+        "라군 호수 물이 반짝반짝해서 수영하기 딱 좋은 날이야! ✨",
+        "어느 물가로 헤엄쳐 갈까? 호수 속 원하는 곳을 톡 눌러줘! 🐾",
+        "모사사우루스랑 같이 호수 탐험하면 든든해! 🤝",
+        "하늘에서 케찰코랑 람포가 날아가면 물 위로 고개 들어 인사해 줘 👋",
+        "브라키오랑 누가 더 목이 긴지 한번 재보고 싶어! 📏",
+        "바닷속 반짝이는 물고기 떼를 따라 빙글빙글 노는 게 제일 좋아 🐟",
+        "오늘도 잔잔한 파도처럼 차분하고 멋지게 해내자! 💙"
+      ],
+      sprite: "./assets/sprites/dinos/elasmosaurus.png",
+      variant: {
+        name: "오팔 바이올렛 엘라스모",
+        nick: "바이올렛 엘라스모",
+        badge: "🔮 심해 변이",
+        color: "#c084fc",
+        filter: "hue-rotate(110deg) saturate(1.30) contrast(1.05) brightness(1.00)"
+      },
+      anchors: {
+        head: { x: 139, y: 38, r: 4, s: 0.78 },
+        face: { x: 152, y: 56, r: 2, s: 0.74 },
+        back: { x: 84, y: 118, r: -10, s: 0.90 },
+        roar: { x: 182, y: 74 }
+      },
+      landmarks: {
+        skullL: [120, 48], skullR: [158, 50],
+        eye1: [140, 59], eye2: [163, 59],
+        shield: [124, 144, -8, 0.56],
+        hand: [130, 152, 26, 0.80],
+        neck: [132, 110, 28, 1.00],
+        pack: [78, 118, 56, 0.88],
+        wing: [96, 118, 6, 0.96]
+      },
+      gearOverrides: {
+        hat_bandana: { dx: 0, dy: 2, dr: 4, s: 0.90, sy: 0.94 },
+        hat_crown: { dx: 1, dy: 1, dr: 4, s: 0.94 },
+        hat_astronaut: { dx: 4, dy: 5, s: 1.14 },
+        hat_mecha_helm: { dx: 4, dy: 5, s: 1.14 }
+      }
+    },
+
+    /* 16. ARCHELON (Ocean · Rare) */
+    {
+      id: "archelon",
+      name: "아르켈론",
+      nick: "아르켈론",
+      rarity: "rare",
+      rarityLabel: "희귀",
+      color: "#10b981",
+      era: "백악기 후기",
+      diet: "초대형 바다거북",
+      specs: "몸길이 약 4.5m · 지느러미폭 5m",
+      soundDesc: "묵직하고 따뜻한 고대 바다거북의 저음 울림과 부드러운 파도 소리",
+      fact: "자동차보다도 거대했던 지구 역사상 가장 큰 바다거북! 가볍고 단단한 가죽 등껍질과 거대한 앞지느러미로 백악기 바다를 누볐어요!",
+      cheer: ["꾸준히 한 걸음씩! 바다거북처럼 끝까지 완주하자!", "튼튼한 황금 등껍질처럼 흔들리지 않는 집중력!", "오늘 숙제 바다도 아르켈론과 함께 여유롭게 헤엄쳐 보자!"],
+      parkLines: [
+        "나는 자동차만큼 커다란 백악기 최강의 바다거북 아르켈론이야! 🐢",
+        "내 등껍질은 뼈 대신 가죽처럼 가벼워서 엄청 빠르게 헤엄쳐! 💨",
+        "물속에서도 신나게 헤엄치고, 해변 모래밭에 올라와 일광욕도 좋아해 🏖️",
+        "안킬로랑 등껍질 단단하기 대결하면 누가 이길까? 🛡️",
+        "거대한 앞지느러미 한 번 저으면 라군 호수 끝까지 슝~ 🌊",
+        "어디로 가볼까? 시원한 호수나 모래 해변을 톡 눌러줘! 🐾",
+        "해파리랑 오징어가 바닷속 최고의 간식이야~ 🦑",
+        "느긋해 보여도 물속에 들어가면 누구보다 날렵하다고! 😎",
+        "모사랑 엘라스모랑 같이 백악기 바다 수호대 결성 완료! ⚓",
+        "천천히 꾸준히 하는 친구가 결국 제일 멀리 간다는 거 알지? 💛"
+      ],
+      sprite: "./assets/sprites/dinos/archelon.png",
+      variant: {
+        name: "코랄 루비 아르켈론",
+        nick: "루비 아르켈론",
+        badge: "🌺 산호 변이",
+        color: "#fb7185",
+        filter: "hue-rotate(196deg) saturate(1.32) contrast(1.06) brightness(1.02)"
+      },
+      anchors: {
+        head: { x: 155, y: 68, r: 4, s: 0.84 },
+        face: { x: 166, y: 92, r: 2, s: 0.80 },
+        back: { x: 86, y: 88, r: -8, s: 0.92 },
+        roar: { x: 192, y: 108 }
+      },
+      landmarks: {
+        skullL: [134, 80], skullR: [176, 82],
+        eye1: [152, 92], eye2: [179, 91],
+        shield: [122, 134, -8, 0.58],
+        hand: [134, 146, 28, 0.80],
+        neck: [132, 104, 38, 1.06],
+        pack: [78, 86, 54, 0.90],
+        wing: [96, 92, 6, 0.98]
+      },
+      gearOverrides: {
+        hat_bandana: { dx: -1, dy: 2, dr: 4, s: 0.96, sy: 0.96 },
+        hat_crown: { dx: 1, dy: 1, dr: 4, s: 0.94 }
       }
     }
   ];
