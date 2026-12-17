@@ -3184,11 +3184,57 @@ button {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
-  padding: 7px 12px;
+  margin-bottom: 6px;
+  padding: 6px 10px;
   border-radius: 14px;
-  background: rgba(14, 30, 26, 0.78);
+  background: rgba(14, 30, 26, 0.82);
   border: 1.5px solid var(--bd);
+}
+.dq-park-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dq-park-theme-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: rgba(9, 20, 18, 0.72);
+  color: var(--tx2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+  white-space: nowrap;
+}
+.dq-park-theme-pill:hover {
+  border-color: color-mix(in srgb, var(--pk-acc, #34d399) 65%, transparent);
+  color: #fff;
+}
+.dq-park-theme-pill:active { transform: scale(0.95); }
+.dq-park-theme-pill.on {
+  background: color-mix(in srgb, var(--pk-acc, #34d399) 24%, rgba(9, 20, 18, 0.9));
+  border-color: var(--pk-acc, #34d399);
+  color: #fff;
+  box-shadow: 0 0 14px -4px color-mix(in srgb, var(--pk-acc, #34d399) 75%, transparent);
+}
+.dq-park-hint-strip {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--tx2);
+  margin: 0 2px 6px;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s ease;
+}
+.dq-park-hint-strip.nudge {
+  animation: dq-hint-nudge 0.45s ease;
 }
 .dq-park-hint {
   font-size: 12px;
@@ -3237,13 +3283,13 @@ button {
 .dq-park-mini-cancel:active { transform: scale(0.94); }
 .dq-park-stage {
   position: relative;
-  width: min(100%, calc((100dvh - var(--app-top-pad) - 218px - env(safe-area-inset-bottom, 0px)) * 16 / 9));
+  width: min(100%, calc((100dvh - var(--app-top-pad) - 242px - env(safe-area-inset-bottom, 0px)) * 16 / 9));
   margin: 0 auto;
   aspect-ratio: 16 / 9;
   min-height: 240px;
   border-radius: 20px;
   overflow: hidden;
-  border: 2px solid rgba(52, 211, 153, 0.38);
+  border: 2px solid color-mix(in srgb, var(--pk-acc, #34d399) 42%, transparent);
   box-shadow: 0 18px 42px -16px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
   background: #0c1f1c;
   user-select: none;
@@ -3304,6 +3350,90 @@ button {
 @keyframes dq-firefly {
   0%, 100% { opacity: 0.2; transform: translate(0, 0) scale(0.75); }
   50% { opacity: 1; transform: translate(12px, -14px) scale(1.25); }
+}
+
+/* Park Theme Ambient Effects: Snow, Embers, Coral Bubbles */
+.dq-park-stage.park-theme-glacier.time-night .dq-park-atmo {
+  background: radial-gradient(ellipse at 62% 16%, rgba(45, 212, 191, 0.34), transparent 36%),
+              radial-gradient(circle at 20% 28%, rgba(56, 189, 248, 0.28), transparent 22%),
+              linear-gradient(180deg, rgba(12, 28, 56, 0.45) 0%, rgba(8, 20, 40, 0.26) 100%);
+}
+.dq-park-stage.park-theme-volcano.time-night .dq-park-atmo {
+  background: radial-gradient(circle at 54% 28%, rgba(251, 146, 60, 0.34), transparent 28%),
+              radial-gradient(circle at 82% 30%, rgba(251, 191, 36, 0.24), transparent 22%),
+              linear-gradient(180deg, rgba(32, 14, 24, 0.48) 0%, rgba(16, 12, 24, 0.3) 100%);
+}
+.dq-park-snow, .dq-park-embers, .dq-park-bubbles {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+.dq-park-snow span {
+  position: absolute;
+  top: -8%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(240, 249, 255, 0.92);
+  box-shadow: 0 0 8px 2px rgba(186, 230, 253, 0.7);
+  animation: dq-snowfall 7s linear infinite;
+}
+@keyframes dq-snowfall {
+  0%   { transform: translate(0, 0) scale(0.8); opacity: 0; }
+  12%  { opacity: 0.92; }
+  50%  { transform: translate(16px, 52vh) scale(1.05); opacity: 0.85; }
+  90%  { opacity: 0.55; }
+  100% { transform: translate(-10px, 106vh) scale(0.75); opacity: 0; }
+}
+.dq-park-embers span {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fde047;
+  box-shadow: 0 0 10px 3px rgba(251, 146, 60, 0.82);
+  opacity: 0.65;
+  animation: dq-ember-rise 4.2s ease-in-out infinite;
+}
+.dq-park-stage.time-night .dq-park-embers span,
+.dq-park-stage.time-sunset .dq-park-embers span {
+  opacity: 1;
+}
+@keyframes dq-ember-rise {
+  0%   { transform: translate(0, 0) scale(0.7); opacity: 0; }
+  25%  { opacity: 0.9; }
+  75%  { opacity: 0.65; }
+  100% { transform: translate(14px, -48px) scale(0.35); opacity: 0; }
+}
+.dq-park-bubbles span {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.95), rgba(45, 212, 191, 0.45));
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  animation: dq-coral-bubble 3.8s ease-in-out infinite;
+}
+@keyframes dq-coral-bubble {
+  0%   { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  30%  { opacity: 0.85; }
+  100% { transform: translate(-8px, -30px) scale(1.15); opacity: 0; }
+}
+.dq-fossil-new-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-family: "Outfit", "Noto Sans KR", sans-serif;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, #fbbf24, #f97316);
+  color: #1c1003;
+  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.45);
 }
 
 /* Clickable Building Hotspots on the Island */

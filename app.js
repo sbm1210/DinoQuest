@@ -317,7 +317,9 @@
       tiers: [
         { id: "fossil_3", icon: "🦴", title: "초보 화석 발굴가", desc: "화석 파츠 5개 발굴하기", reward: 30, target: 5 },
         { id: "fossil_9", icon: "⛏️", title: "공룡 고생물학자", desc: "화석 파츠 15개 발굴하기", reward: 80, target: 15 },
-        { id: "fossil_18", icon: "🏛️", title: "박물관 대관장!", desc: "30개 화석 파츠를 모두 복원하기", reward: 220, target: 30 }
+        { id: "fossil_18", icon: "🏛️", title: "박물관 대관장!", desc: "화석 파츠 30개 복원하기", reward: 220, target: 30 },
+        { id: "fossil_45", icon: "🔬", title: "전설의 고생물학자!", desc: "화석 파츠 45개 복원하기", reward: 260, target: 45 },
+        { id: "fossil_60", icon: "🌍", title: "세계 최고 화석 박물관!", desc: "60개 화석 파츠를 모두 복원하기", reward: 360, target: 60 }
       ]
     },
     {
@@ -329,7 +331,9 @@
         { id: "fossil_comp_1", icon: "🦖", title: "첫 화석 복원 성공!", desc: "공룡 화석 1종 완성하기", reward: 50, target: 1 },
         { id: "fossil_comp_2", icon: "🦴", title: "화석 전시회 개장", desc: "공룡 화석 2종 완성하기", reward: 80, target: 2 },
         { id: "fossil_comp_3", icon: "🏛️", title: "화석 마스터 큐레이터", desc: "공룡 화석 3종 완성하기", reward: 120, target: 3 },
-        { id: "fossil_comp_6", icon: "👑", title: "전설의 화석 그랜드 마스터!", desc: "공룡 화석 6종 모두 완성하기", reward: 300, target: 6 }
+        { id: "fossil_comp_6", icon: "👑", title: "전설의 화석 그랜드 마스터!", desc: "공룡 화석 6종 완성하기", reward: 300, target: 6 },
+        { id: "fossil_comp_9", icon: "🦕", title: "대박물관 관장님!", desc: "공룡 화석 9종 완성하기", reward: 350, target: 9 },
+        { id: "fossil_comp_12", icon: "🌟", title: "12종 화석 올컴플리트!", desc: "공룡 화석 12종 모두 완성하기", reward: 500, target: 12 }
       ]
     }
   ];
@@ -515,7 +519,9 @@
       claimedAchievements: [],
       redeemHistory: [],
       coinHistory: [],
+      activePark: "island",
       parkPositions: {},
+      parkPositionsByPark: {},
       devMailboxSeeded: true,
       devMessages: [createSampleDevMessage()]
     };
@@ -618,22 +624,37 @@
     if (!Array.isArray(s.completedFossilRewards)) s.completedFossilRewards = [];
     if (typeof s.totalDigs !== "number" || !Number.isFinite(s.totalDigs)) s.totalDigs = 0;
 
-    // Normalize custom Jurassic Park dinosaur positions
-    const cleanParkPos = {};
-    if (p.parkPositions && typeof p.parkPositions === "object") {
-      for (const [did, pos] of Object.entries(p.parkPositions)) {
+    // Normalize custom Jurassic Park dinosaur positions (preserve legacy s.parkPositions for "island")
+    const validParkIds = new Set(PARK && Array.isArray(PARK.PARKS) ? PARK.PARKS.map(pk => pk.id) : ["island"]);
+    s.activePark = typeof p.activePark === "string" && validParkIds.has(p.activePark) ? p.activePark : "island";
+
+    const cleanPosMap = rawMap => {
+      const out = {};
+      if (!rawMap || typeof rawMap !== "object") return out;
+      for (const [did, pos] of Object.entries(rawMap)) {
         if (!validDinoIds.has(did) || !pos || typeof pos !== "object") continue;
         const x = Number(pos.x);
         const y = Number(pos.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-        cleanParkPos[did] = {
+        out[did] = {
           x: Math.round(Math.max(6, Math.min(94, x)) * 10) / 10,
           y: Math.round(Math.max(16, Math.min(95, y)) * 10) / 10,
           flip: Boolean(pos.flip)
         };
       }
+      return out;
+    };
+
+    s.parkPositions = cleanPosMap(p.parkPositions);
+    const cleanByPark = {};
+    if (p.parkPositionsByPark && typeof p.parkPositionsByPark === "object") {
+      for (const [pkId, rawMap] of Object.entries(p.parkPositionsByPark)) {
+        if (!validParkIds.has(pkId) || pkId === "island") continue;
+        const cleaned = cleanPosMap(rawMap);
+        if (Object.keys(cleaned).length > 0) cleanByPark[pkId] = cleaned;
+      }
     }
-    s.parkPositions = cleanParkPos;
+    s.parkPositionsByPark = cleanByPark;
 
     // Normalize Developer Mailbox messages (seed implemented sample once for existing users too)
     const rawMsgs = Array.isArray(p.devMessages) ? p.devMessages : [];
@@ -708,6 +729,7 @@
     tab: "quests",           // quests | shop | dinos | park
     dinoSubTab: "wardrobe",  // wardrobe | collection | achievements
     parkView: "diorama",     // diorama | museum
+    museumFilter: "all",     // all | todo | done
     parkTime: "day",         // day | sunset | night
     parkVariantMode: "auto", // auto | base | variant
     parkSelectedDinoId: null,// Selected dinosaur ready to move on tap
@@ -3344,15 +3366,55 @@
     return baseMotion;
   }
 
-  function getParkDinoSpot(dinoId) {
-    const base = PARK?.PARK_SPOTS[dinoId] || { x: 40, y: 70, s: 0.9, motion: "roam", flip: false, zone: "초원" };
-    const custom = state.parkPositions && state.parkPositions[dinoId];
+  function getActivePark() {
+    if (PARK && typeof PARK.getPark === "function") {
+      return PARK.getPark(state.activePark || "island");
+    }
+    return {
+      id: "island",
+      name: "쥬라기 섬",
+      icon: "🌴",
+      bg: "./assets/sprites/park/park_diorama.jpg",
+      accent: "#34d399",
+      fxType: "fireflies",
+      museumPos: { x: 20, y: 29 },
+      digPos: { x: 82, y: 30 },
+      museumLabel: "화석 박물관",
+      digLabel: "화석 발굴장",
+      spots: PARK ? PARK.PARK_SPOTS : {},
+      lines: []
+    };
+  }
+
+  function getActiveParkId() {
+    return getActivePark().id || "island";
+  }
+
+  function getParkPositionMap(parkId = getActiveParkId()) {
+    if (parkId === "island") {
+      if (!state.parkPositions || typeof state.parkPositions !== "object") state.parkPositions = {};
+      return state.parkPositions;
+    }
+    if (!state.parkPositionsByPark || typeof state.parkPositionsByPark !== "object") state.parkPositionsByPark = {};
+    if (!state.parkPositionsByPark[parkId] || typeof state.parkPositionsByPark[parkId] !== "object") {
+      state.parkPositionsByPark[parkId] = {};
+    }
+    return state.parkPositionsByPark[parkId];
+  }
+
+  function getParkDinoSpot(dinoId, parkId = getActiveParkId()) {
+    const spots = PARK && typeof PARK.getParkSpots === "function" ? PARK.getParkSpots(parkId) : (PARK?.PARK_SPOTS || {});
+    const base = spots[dinoId] || { x: 40, y: 70, s: 0.9, motion: "roam", flip: false, zone: "초원" };
+    const posMap = parkId === "island"
+      ? state.parkPositions
+      : (state.parkPositionsByPark && state.parkPositionsByPark[parkId]);
+    const custom = posMap && posMap[dinoId];
     const customValid = custom && typeof custom.x === "number" && typeof custom.y === "number"
-      && (!PARK?.canDinoGoTo || PARK.canDinoGoTo(dinoId, custom.x, custom.y));
+      && (!PARK?.canDinoGoTo || PARK.canDinoGoTo(dinoId, custom.x, custom.y, parkId));
     if (!customValid) {
       return { ...base, custom: false };
     }
-    const terrain = PARK?.getTerrainAt ? PARK.getTerrainAt(custom.x, custom.y) : "land";
+    const terrain = PARK?.getTerrainAt ? PARK.getTerrainAt(custom.x, custom.y, parkId) : "land";
     const motion = getTerrainMotion(dinoId, base.motion, terrain);
     const depthScale = motion === "soar"
       ? base.s
@@ -3380,8 +3442,11 @@
     return PARK.getHabitat(dinoId).map(t => `allow-${t}`).join(" ");
   }
 
-  function hasCustomParkPositions() {
-    return Boolean(state.parkPositions && Object.keys(state.parkPositions).length > 0);
+  function hasCustomParkPositions(parkId = getActiveParkId()) {
+    const posMap = parkId === "island"
+      ? state.parkPositions
+      : (state.parkPositionsByPark && state.parkPositionsByPark[parkId]);
+    return Boolean(posMap && Object.keys(posMap).length > 0);
   }
 
   function clearParkMoveTimers() {
@@ -3499,9 +3564,21 @@
       if (Object.values(dGear).some(Boolean)) {
         base.push("내 장비 어때? 멋있게 꾸며줘서 고마워! 👑");
       }
+      const activePark = getActivePark();
+      if (activePark && Array.isArray(activePark.lines)) {
+        for (const pl of activePark.lines) base.push(pl);
+      }
       const spot = getParkDinoSpot(d.id);
       if (spot.y > 66 && spot.x > 64) {
-        base.push("시원한 라군 호숫가다! 물장구 쳐볼까? 💦");
+        base.push(
+          activePark.id === "glacier"
+            ? "시원한 빙하 호숫가다! 유빙 옆에서 첨벙첨벙~ 🧊"
+            : activePark.id === "volcano"
+            ? "따끈따끈한 온천 호숫가다! 김이 모락모락~ ♨️"
+            : activePark.id === "coral"
+            ? "알록달록 산호 바닷가다! 물이 너무 맑아! 🪸"
+            : "시원한 라군 호숫가다! 물장구 쳐볼까? 💦"
+        );
       } else if (spot.y < 36) {
         base.push("우와~ 높은 곳에서 보니 공원이 한눈에 다 보여! ⛰️");
       }
@@ -3603,7 +3680,8 @@
   }
 
   function denyParkMove(did, tx, ty, stageEl) {
-    const terrain = PARK.getTerrainAt(tx, ty);
+    const parkId = getActiveParkId();
+    const terrain = PARK.getTerrainAt(tx, ty, parkId);
     sfx.error();
     const ping = document.createElement("div");
     ping.className = "dq-park-target-ping deny";
@@ -3626,13 +3704,14 @@
   function moveParkDinoTo(did, txRaw, tyRaw, stageEl) {
     const d = getDino(did);
     if (!d || !stageEl) return;
+    const parkId = getActiveParkId();
     const tx = Math.round(Math.max(6, Math.min(94, txRaw)) * 10) / 10;
     const ty = Math.round(Math.max(16, Math.min(95, tyRaw)) * 10) / 10;
-    if (PARK?.canDinoGoTo && !PARK.canDinoGoTo(did, tx, ty)) {
+    if (PARK?.canDinoGoTo && !PARK.canDinoGoTo(did, tx, ty, parkId)) {
       denyParkMove(did, tx, ty, stageEl);
       return;
     }
-    const oldSpot = getParkDinoSpot(did);
+    const oldSpot = getParkDinoSpot(did, parkId);
     let nextFlip = oldSpot.flip;
     if (tx < oldSpot.x - 0.6) nextFlip = true;
     else if (tx > oldSpot.x + 0.6) nextFlip = false;
@@ -3640,11 +3719,11 @@
     const dist = Math.hypot(tx - oldSpot.x, ty - oldSpot.y);
     const durMs = Math.round(Math.min(1350, Math.max(380, dist * 16)));
 
-    if (!state.parkPositions || typeof state.parkPositions !== "object") state.parkPositions = {};
-    state.parkPositions[did] = { x: tx, y: ty, flip: nextFlip };
+    const posMap = getParkPositionMap(parkId);
+    posMap[did] = { x: tx, y: ty, flip: nextFlip };
     saveState();
 
-    const newSpot = getParkDinoSpot(did);
+    const newSpot = getParkDinoSpot(did, parkId);
     if (typeof sfx.parkMove === "function") sfx.parkMove(newSpot.motion);
     else sfx.tap();
 
@@ -3694,13 +3773,20 @@
   }
 
   function resetAllParkPositions() {
-    if (!hasCustomParkPositions()) return;
+    const parkId = getActiveParkId();
+    if (!hasCustomParkPositions(parkId)) return;
     const stage = document.querySelector(".dq-park-stage");
-    const prevKeys = Object.keys(state.parkPositions || {});
-    state.parkPositions = {};
+    const posMap = getParkPositionMap(parkId);
+    const prevKeys = Object.keys(posMap);
+    if (parkId === "island") {
+      state.parkPositions = {};
+    } else if (state.parkPositionsByPark) {
+      delete state.parkPositionsByPark[parkId];
+    }
     saveState();
     sfx.digSparkle();
-    showToast("🏞️ 공룡들이 모두 원래 자리로 돌아갔어요!");
+    const pk = getActivePark();
+    showToast(`${pk.icon} ${pk.name} 공룡들이 모두 원래 자리로 돌아갔어요!`);
 
     if (stage) {
       clearParkMoveTimers();
@@ -3728,14 +3814,70 @@
     }
   }
 
+  function renderParkAmbientFx(park) {
+    const fx = park && park.fxType;
+    if (fx === "snow") {
+      return `
+        <div class="dq-park-snow" aria-hidden="true">
+          <span style="left:8%;animation-delay:0s;animation-duration:7.5s"></span>
+          <span style="left:19%;animation-delay:1.8s;animation-duration:6.2s"></span>
+          <span style="left:31%;animation-delay:0.6s;animation-duration:8.4s"></span>
+          <span style="left:44%;animation-delay:2.9s;animation-duration:6.8s"></span>
+          <span style="left:57%;animation-delay:1.1s;animation-duration:7.9s"></span>
+          <span style="left:69%;animation-delay:3.4s;animation-duration:6.5s"></span>
+          <span style="left:82%;animation-delay:0.4s;animation-duration:7.2s"></span>
+          <span style="left:92%;animation-delay:2.1s;animation-duration:8.0s"></span>
+        </div>`;
+    }
+    if (fx === "embers") {
+      return `
+        <div class="dq-park-embers" aria-hidden="true">
+          <span style="left:16%;top:74%;animation-delay:0s"></span>
+          <span style="left:38%;top:66%;animation-delay:0.9s"></span>
+          <span style="left:53%;top:54%;animation-delay:1.6s"></span>
+          <span style="left:64%;top:70%;animation-delay:0.4s"></span>
+          <span style="left:77%;top:62%;animation-delay:1.3s"></span>
+          <span style="left:86%;top:76%;animation-delay:2.1s"></span>
+        </div>`;
+    }
+    if (fx === "bubbles") {
+      return `
+        <div class="dq-park-bubbles" aria-hidden="true">
+          <span style="left:65%;top:88%;animation-delay:0s"></span>
+          <span style="left:73%;top:84%;animation-delay:1.1s"></span>
+          <span style="left:81%;top:90%;animation-delay:0.5s"></span>
+          <span style="left:89%;top:82%;animation-delay:1.8s"></span>
+          <span style="left:76%;top:93%;animation-delay:2.4s"></span>
+        </div>`;
+    }
+    if (ui.parkTime === "night") {
+      return `
+        <div class="dq-park-fireflies" aria-hidden="true">
+          <span style="left:18%;top:58%;animation-delay:0s"></span>
+          <span style="left:34%;top:48%;animation-delay:0.8s"></span>
+          <span style="left:52%;top:62%;animation-delay:1.5s"></span>
+          <span style="left:68%;top:52%;animation-delay:0.4s"></span>
+          <span style="left:79%;top:72%;animation-delay:1.1s"></span>
+          <span style="left:28%;top:78%;animation-delay:2.0s"></span>
+        </div>`;
+    }
+    return "";
+  }
+
   function renderParkDioramaView(ownedSet, completedCount, claimableMuseumCount) {
     const fossilOn = isFossilEnabled();
     const bossOn = isBossRaidEnabled();
     const tickets = Number(state.digTickets) || 0;
-    const totalParts = PARK ? PARK.ALL_PART_KEYS.length : 30;
+    const totalParts = PARK ? PARK.ALL_PART_KEYS.length : 60;
     const unlockedDinos = DINOS.filter(d => isDinoUnlocked(d.id));
     const hasAnyVar = getUnlockedVariantCount() > 0;
-    const hasCustomPos = hasCustomParkPositions();
+    const activePark = getActivePark();
+    const parkId = activePark.id;
+    const parksList = PARK && Array.isArray(PARK.PARKS) ? PARK.PARKS : [activePark];
+    const zonePaths = PARK && typeof PARK.getParkZonePaths === "function"
+      ? PARK.getParkZonePaths(parkId)
+      : PARK?.ZONE_PATHS;
+    const hasCustomPos = hasCustomParkPositions(parkId);
 
     if (ui.parkSelectedDinoId && !isDinoUnlocked(ui.parkSelectedDinoId)) {
       ui.parkSelectedDinoId = null;
@@ -3743,28 +3885,30 @@
 
     // Sort by current y-coordinate for natural 2.5D painter's depth order
     const sortedDinos = [...unlockedDinos].sort((a, b) => {
-      const ya = getParkDinoSpot(a.id).y;
-      const yb = getParkDinoSpot(b.id).y;
+      const ya = getParkDinoSpot(a.id, parkId).y;
+      const yb = getParkDinoSpot(b.id, parkId).y;
       return ya - yb;
     });
 
-    const firefliesHtml = ui.parkTime === "night" ? `
-      <div class="dq-park-fireflies" aria-hidden="true">
-        <span style="left:18%;top:58%;animation-delay:0s"></span>
-        <span style="left:34%;top:48%;animation-delay:0.8s"></span>
-        <span style="left:52%;top:62%;animation-delay:1.5s"></span>
-        <span style="left:68%;top:52%;animation-delay:0.4s"></span>
-        <span style="left:79%;top:72%;animation-delay:1.1s"></span>
-        <span style="left:28%;top:78%;animation-delay:2.0s"></span>
-      </div>` : "";
+    const ambientFxHtml = renderParkAmbientFx(activePark);
+    const musPos = activePark.museumPos || { x: 20, y: 29 };
+    const digPos = activePark.digPos || { x: 82, y: 30 };
 
     return `
       <div class="dq-park-controls">
-        <div id="dq-park-hint-bar" class="dq-park-hint">
-          ${getParkHintMarkup(fossilOn)}
+        <div class="dq-park-switcher" role="tablist" aria-label="공룡 공원 선택">
+          ${parksList.map(pk => `
+            <button class="dq-park-theme-pill ${pk.id === parkId ? "on" : ""}"
+              style="--pk-acc:${pk.accent || "#34d399"}"
+              data-act="switch-park" data-val="${pk.id}"
+              title="${esc(pk.subtitle || pk.name)}">
+              <span>${pk.icon}</span>
+              <span>${esc(pk.name)}</span>
+            </button>
+          `).join("")}
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <button id="dq-park-reset-btn" class="dq-day-pill" data-act="park-reset-positions" style="${hasCustomPos ? "" : "display:none"}" title="공룡들을 원래 자리로 되돌리기">
+          <button id="dq-park-reset-btn" class="dq-day-pill" data-act="park-reset-positions" style="${hasCustomPos ? "" : "display:none"}" title="이 공원의 공룡들을 원래 자리로 되돌리기">
             ↺ 원래 자리
           </button>
           <div class="dq-day-pills">
@@ -3780,32 +3924,38 @@
         </div>
       </div>
 
-      <section class="dq-park-stage time-${ui.parkTime} ${ui.parkSelectedDinoId ? `has-selected ${getAllowZoneClasses(ui.parkSelectedDinoId)}` : ""}" data-act="park-stage-tap">
-        <img class="dq-park-bg" src="./assets/sprites/park/park_diorama.jpg" alt="내 쥬라기 공원 디오라마" draggable="false" />
+      <div id="dq-park-hint-bar" class="dq-park-hint-strip">
+        ${getParkHintMarkup(fossilOn)}
+      </div>
+
+      <section class="dq-park-stage park-theme-${parkId} time-${ui.parkTime} ${ui.parkSelectedDinoId ? `has-selected ${getAllowZoneClasses(ui.parkSelectedDinoId)}` : ""}"
+        style="--pk-acc:${activePark.accent || "#34d399"}"
+        data-act="park-stage-tap">
+        <img class="dq-park-bg" src="${activePark.bg}" alt="${esc(activePark.name)} 디오라마" draggable="false" />
         <div class="dq-park-atmo"></div>
-        ${PARK?.ZONE_PATHS ? `
+        ${zonePaths ? `
           <svg class="dq-park-zones" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path class="dq-zone dq-zone-sky" d="${PARK.ZONE_PATHS.sky}" />
-            <path class="dq-zone dq-zone-land" d="${PARK.ZONE_PATHS.land}" fill-rule="evenodd" />
-            <path class="dq-zone dq-zone-water" d="${PARK.ZONE_PATHS.water}" />
+            <path class="dq-zone dq-zone-sky" d="${zonePaths.sky}" />
+            <path class="dq-zone dq-zone-land" d="${zonePaths.land}" fill-rule="evenodd" />
+            <path class="dq-zone dq-zone-water" d="${zonePaths.water}" />
           </svg>
         ` : ""}
-        ${firefliesHtml}
+        ${ambientFxHtml}
 
         <!-- Clickable Museum Pavilion Hotspot -->
         ${fossilOn ? `
           <button class="dq-park-hotspot museum ${claimableMuseumCount > 0 ? "pulse-glow" : ""}"
-            style="left:20%;top:29%" data-act="park-view" data-val="museum" title="공룡 화석 박물관 들어가기">
+            style="left:${musPos.x}%;top:${musPos.y}%" data-act="park-view" data-val="museum" title="공룡 화석 박물관 들어가기">
             <span class="dq-hs-sign">
-              🏛️ 화석 박물관
+              🏛️ ${esc(activePark.museumLabel || "화석 박물관")}
               <small>${ownedSet.size}/${totalParts} 파츠${claimableMuseumCount > 0 ? ` · 🎁${claimableMuseumCount}` : ""}</small>
             </span>
           </button>
         ` : `
           <button class="dq-park-hotspot museum"
-            style="left:20%;top:29%" data-act="park-coming-soon" data-val="museum" title="준비중">
+            style="left:${musPos.x}%;top:${musPos.y}%" data-act="park-coming-soon" data-val="museum" title="준비중">
             <span class="dq-hs-sign coming-soon">
-              🏛️ 화석 박물관
+              🏛️ ${esc(activePark.museumLabel || "화석 박물관")}
               <small>🚧 준비중</small>
             </span>
           </button>
@@ -3814,17 +3964,17 @@
         <!-- Clickable Excavation Dig Site Hotspot -->
         ${fossilOn ? `
           <button class="dq-park-hotspot dig ${tickets > 0 ? "pulse-glow" : ""}"
-            style="left:82%;top:30%" data-act="open-dig" data-free="0" title="화석 발굴 미니게임 시작!">
+            style="left:${digPos.x}%;top:${digPos.y}%" data-act="open-dig" data-free="0" title="화석 발굴 미니게임 시작!">
             <span class="dq-hs-sign dig">
-              ⛏️ 화석 발굴장
+              ⛏️ ${esc(activePark.digLabel || "화석 발굴장")}
               <small>${tickets > 0 ? `발굴권 ${tickets}장!` : "올클리어 시 획득"}</small>
             </span>
           </button>
         ` : `
           <button class="dq-park-hotspot dig"
-            style="left:82%;top:30%" data-act="park-coming-soon" data-val="dig" title="준비중">
+            style="left:${digPos.x}%;top:${digPos.y}%" data-act="park-coming-soon" data-val="dig" title="준비중">
             <span class="dq-hs-sign coming-soon">
-              ⛏️ 화석 발굴장
+              ⛏️ ${esc(activePark.digLabel || "화석 발굴장")}
               <small>🚧 준비중</small>
             </span>
           </button>
@@ -3832,7 +3982,7 @@
 
         <!-- Living Dinosaurs on the Island -->
         ${sortedDinos.map((d, idx) => {
-          const spot = getParkDinoSpot(d.id);
+          const spot = getParkDinoSpot(d.id, parkId);
           const isPartner = state.partnerDino === d.id;
           const isSelected = ui.parkSelectedDinoId === d.id;
           const canVar = isVariantUnlocked(d.id);
@@ -3860,13 +4010,17 @@
 
       <div class="dq-park-stats-strip">
         <div class="dq-park-stat">
+          <span>${activePark.icon} 현재 공원</span>
+          <b style="color:${activePark.accent || "#fff"}">${esc(activePark.name)}</b>
+        </div>
+        <div class="dq-park-stat">
           <span>🦕 공원 공룡</span>
           <b>${unlockedDinos.length} / ${DINOS.length}마리</b>
         </div>
         ${fossilOn ? `
           <div class="dq-park-stat">
             <span>🏛️ 완성 전시 화석</span>
-            <b>${completedCount} / ${PARK ? PARK.FOSSILS.length : 6}종</b>
+            <b>${completedCount} / ${PARK ? PARK.FOSSILS.length : 12}종</b>
           </div>
           <div class="dq-park-stat">
             <span>🦴 발굴 화석 파츠</span>
@@ -3903,10 +4057,18 @@
 
   function renderParkMuseumView(ownedSet, completedCount) {
     const fossils = PARK ? PARK.FOSSILS : [];
-    const totalParts = PARK ? PARK.ALL_PART_KEYS.length : 30;
+    const totalParts = PARK ? PARK.ALL_PART_KEYS.length : 60;
     const pct = totalParts > 0 ? Math.round((ownedSet.size / totalParts) * 100) : 0;
     const tickets = Number(state.digTickets) || 0;
     const claimedSet = new Set(state.completedFossilRewards || []);
+    const todoCount = fossils.length - completedCount;
+    const filter = ui.museumFilter || "all";
+    const visibleFossils = fossils.filter(f => {
+      const done = f.parts.every(p => ownedSet.has(`${f.id}:${p.key}`));
+      if (filter === "todo") return !done;
+      if (filter === "done") return done;
+      return true;
+    });
 
     return `
       <div class="dq-museum-pane">
@@ -3917,13 +4079,20 @@
             <span class="dq-boss-trophy-pill">완성 전시 ${completedCount} / ${fossils.length}</span>
           </div>
           <div style="font-size:12.5px;color:var(--tx2);font-weight:700;margin-top:4px">
-            화석 발굴장에서 머리·몸통·팔·다리·꼬리(날개) 5개 파츠를 캐서 6종의 거대 공룡 화석을 조립해 보세요!
+            화석 발굴장에서 5개 파츠를 캐서 ${fossils.length}종의 거대 공룡 화석을 조립해 보세요!
           </div>
           <div class="dq-bar" style="height:8px;margin-top:9px;max-width:440px">
             <div class="dq-bar-fill gold" style="width:${pct}%"></div>
           </div>
-          <div style="font-size:11.5px;color:var(--gold-hi);font-weight:800;margin-top:4px">
-            전체 복원율 ${ownedSet.size} / ${totalParts} 파츠 (${pct}%)
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+            <div style="font-size:11.5px;color:var(--gold-hi);font-weight:800">
+              전체 복원율 ${ownedSet.size} / ${totalParts} 파츠 (${pct}%)
+            </div>
+            <div class="dq-day-pills">
+              <button class="dq-day-pill ${filter === "all" ? "on" : ""}" data-act="museum-filter" data-val="all">🏛️ 전체 (${fossils.length})</button>
+              <button class="dq-day-pill ${filter === "todo" ? "on" : ""}" data-act="museum-filter" data-val="todo">⛏️ 발굴 중 (${todoCount})</button>
+              <button class="dq-day-pill ${filter === "done" ? "on" : ""}" data-act="museum-filter" data-val="done">🏆 완성 (${completedCount})</button>
+            </div>
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -3940,8 +4109,13 @@
       </div>
 
       <div class="dq-scroll-body dq-museum-scroll">
+      ${visibleFossils.length === 0 ? `
+        <div style="text-align:center;padding:38px 16px;color:var(--tx2);font-weight:800">
+          ${filter === "todo" ? "🎉 우와! 모든 화석 전시를 완벽하게 완성했어요!" : "아직 완성된 화석이 없어요. 화석 발굴장에서 첫 화석을 완성해 보세요! ⛏️"}
+        </div>
+      ` : `
       <div class="dq-museum-grid">
-        ${fossils.map(f => {
+        ${visibleFossils.map(f => {
           const foundParts = f.parts.filter(p => ownedSet.has(`${f.id}:${p.key}`));
           const complete = foundParts.length === f.parts.length;
           const rewardClaimed = claimedSet.has(f.id);
@@ -3950,7 +4124,10 @@
               <div class="dq-museum-spotlight"></div>
               <div class="dq-museum-card-head">
                 <div>
-                  <h3>${esc(f.name)}</h3>
+                  <h3>
+                    ${esc(f.name)}
+                    ${f.isNew && !complete ? `<span class="dq-fossil-new-badge">NEW</span>` : ""}
+                  </h3>
                   <small>${esc(f.era)}</small>
                 </div>
                 <span class="dq-museum-count-pill ${complete ? "done" : ""}">
@@ -3995,6 +4172,7 @@
           `;
         }).join("")}
       </div>
+      `}
       </div>
       </div>
     `;
@@ -5633,6 +5811,34 @@
           ui.parkSelectedDinoId = null;
           clearParkMoveTimers();
         }
+        render();
+        break;
+
+      case "switch-park": {
+        const nextId = btn.dataset.val || "island";
+        if (PARK && typeof PARK.getPark === "function") {
+          const pk = PARK.getPark(nextId);
+          if (state.activePark !== pk.id) {
+            state.activePark = pk.id;
+            ui.parkSelectedDinoId = null;
+            ui.parkBubble = null;
+            if (ui.parkBubbleTimer) clearTimeout(ui.parkBubbleTimer);
+            if (ui.parkBubbleRemoveTimer) clearTimeout(ui.parkBubbleRemoveTimer);
+            clearParkMoveTimers();
+            saveState();
+            sfx.digSparkle();
+            showToast(`${pk.icon} ${pk.name} 공원으로 이동했어요!`, 2200);
+            render();
+          } else {
+            sfx.tap();
+          }
+        }
+        break;
+      }
+
+      case "museum-filter":
+        sfx.tap();
+        ui.museumFilter = btn.dataset.val || "all";
         render();
         break;
 
