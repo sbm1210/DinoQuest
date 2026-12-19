@@ -1196,8 +1196,10 @@
       const r = btnEl?.getBoundingClientRect?.();
       burstConfetti(r ? r.left + r.width / 2 : window.innerWidth / 2, r ? r.top + r.height / 2 : window.innerHeight / 2, 36, 0.9);
       flyCoins(btnEl, "+15", 6);
-      showToast(`☃️ 메리 크리스마스! 눈사람이 ${childName}에게 깜짝 선물 +15 ${state.settings.currencyName}을 줬어요! ❄️`, 3600);
+      const giftMsg = `☃️ 메리 크리스마스! ${childName}에게 깜짝 선물 +15 ${state.settings.currencyName}을 줄게! ❄️`;
+      ui.parkBubble = { dinoId: "__snowman__", text: giftMsg };
       render();
+      showParkBubbleDOM("__snowman__", giftMsg);
     } else {
       sfx.digSparkle();
       const lines = [
@@ -1205,7 +1207,7 @@
         "☃️ 반짝반짝 별 지팡이 뿅! 오늘도 공룡 친구들이랑 신나게 놀자! ✨",
         "☃️ 산타 할아버지 선물 상자도 꼭 열어봤지? 🎁🎄"
       ];
-      showToast(lines[Math.floor(Math.random() * lines.length)], 3000);
+      showParkBubbleDOM("__snowman__", lines[Math.floor(Math.random() * lines.length)]);
     }
   }
 
@@ -1378,9 +1380,9 @@
         addCoins(15, "고대 황금 호박 화석 보너스");
       }
       if (dig.mathTargetCount > 0 && dig.mathSolvedCount >= dig.mathTargetCount) {
-        dig.mathPerfectBonus = 20;
-        dig.mathBonusCoins += 20;
-        addCoins(20, `화석 발굴 곱셈 올클리어 퍼펙트 보너스 (${dig.mathSolvedCount}/${dig.mathTargetCount})`);
+        dig.mathPerfectBonus = 5;
+        dig.mathBonusCoins += 5;
+        addCoins(5, `화석 발굴 곱셈 올클리어 퍼펙트 보너스 (${dig.mathSolvedCount}/${dig.mathTargetCount})`);
       }
       saveState();
       setTimeout(() => {
@@ -1457,7 +1459,7 @@
     }
     const val = Number(raw);
     if (val === am.prob.answer) {
-      const reward = 25;
+      const reward = 5;
       dig.mathSolvedCount += 1;
       dig.mathBonusCoins += reward;
       state.totalMathSolved = (Number(state.totalMathSolved) || 0) + 1;
@@ -3999,25 +4001,36 @@
     if (ui.parkBubbleRemoveTimer) clearTimeout(ui.parkBubbleRemoveTimer);
     const stage = document.querySelector(".dq-park-stage");
     if (stage) {
-      stage.querySelectorAll(".dq-park-dino").forEach(el => {
+      stage.querySelectorAll(".dq-park-dino, .dq-park-snowman").forEach(el => {
         el.querySelectorAll(".dq-park-bubble").forEach(b => b.remove());
         el.classList.remove("talking");
       });
-      const targetEl = stage.querySelector(`.dq-park-dino[data-did="${did}"]`);
-      if (targetEl) {
-        targetEl.classList.add("talking");
-        const spot = getParkDinoSpot(did);
-        const posCls = getParkBubblePosClasses(spot);
-        const bub = document.createElement("div");
-        bub.className = `dq-park-bubble ${posCls}`.trim();
-        bub.textContent = text;
-        targetEl.insertBefore(bub, targetEl.firstChild);
-        const rig = targetEl.querySelector(".sd-sprite-stage");
-        if (rig) {
-          rig.classList.remove("is-roaring");
-          void rig.offsetWidth;
-          rig.classList.add("is-roaring");
-          setTimeout(() => rig.classList.remove("is-roaring"), 1150);
+      if (did === "__snowman__") {
+        const smEl = stage.querySelector(".dq-park-snowman");
+        if (smEl) {
+          smEl.classList.add("talking");
+          const bub = document.createElement("div");
+          bub.className = "dq-park-bubble align-left";
+          bub.textContent = text;
+          smEl.insertBefore(bub, smEl.firstChild);
+        }
+      } else {
+        const targetEl = stage.querySelector(`.dq-park-dino[data-did="${did}"]`);
+        if (targetEl) {
+          targetEl.classList.add("talking");
+          const spot = getParkDinoSpot(did);
+          const posCls = getParkBubblePosClasses(spot);
+          const bub = document.createElement("div");
+          bub.className = `dq-park-bubble ${posCls}`.trim();
+          bub.textContent = text;
+          targetEl.insertBefore(bub, targetEl.firstChild);
+          const rig = targetEl.querySelector(".sd-sprite-stage");
+          if (rig) {
+            rig.classList.remove("is-roaring");
+            void rig.offsetWidth;
+            rig.classList.add("is-roaring");
+            setTimeout(() => rig.classList.remove("is-roaring"), 1150);
+          }
         }
       }
       syncParkSelectionDOM();
@@ -4035,7 +4048,7 @@
         const st2 = document.querySelector(".dq-park-stage");
         if (st2) {
           st2.querySelectorAll(".dq-park-bubble").forEach(b => b.remove());
-          st2.querySelectorAll(".dq-park-dino.talking").forEach(el => el.classList.remove("talking"));
+          st2.querySelectorAll(".dq-park-dino.talking, .dq-park-snowman.talking").forEach(el => el.classList.remove("talking"));
           syncParkSelectionDOM();
         }
       }, 220);
@@ -4318,8 +4331,9 @@
         ${xmasSnowOverlay}
 
         ${xmasActive ? `
-          <button class="dq-park-snowman ${snowmanTappedToday ? "tapped" : "pulse-glow"}"
+          <button class="dq-park-snowman ${snowmanTappedToday ? "tapped" : "pulse-glow"} ${ui.parkBubble && ui.parkBubble.dinoId === "__snowman__" ? "talking" : ""}"
             style="left:13%;top:57%" data-act="park-tap-snowman" title="꼬마 눈사람 터치하기">
+            ${ui.parkBubble && ui.parkBubble.dinoId === "__snowman__" ? `<div class="dq-park-bubble align-left">${esc(ui.parkBubble.text)}</div>` : ""}
             <img src="./assets/sprites/pets/pet_snowman.png" alt="크리스마스 눈사람" draggable="false" />
             <span class="dq-park-snowman-tag">${snowmanTappedToday ? "☃️ 메리 크리스마스!" : "🎁 눈사람 선물!"}</span>
           </button>
@@ -4640,7 +4654,7 @@
         <div class="dq-dig-math-wrap">
           <div class="dq-dig-math-top">
             <span class="dq-dig-math-badge">🔐 고대 곱셈 암호 돌판 (${am.num} / ${am.total})</span>
-            <span class="dq-dig-math-reward-pill">정답 시 ${coinIcon(13)} <b>+25 코인</b> 대박 보너스!</span>
+            <span class="dq-dig-math-reward-pill">정답 시 ${coinIcon(13)} <b>+5 코인</b> (올정답 추가 +5!)</span>
           </div>
           <div class="dq-dig-math-grid">
             <div class="dq-dig-math-left">
@@ -4663,7 +4677,7 @@
                 }).join("")}
               </div>
               <div style="display:flex;gap:8px;margin-top:8px">
-                <button class="dq-btn dq-btn-gold" style="flex:1" data-act="dig-math-submit">✨ 암호 풀고 +25 코인 받기!</button>
+                <button class="dq-btn dq-btn-gold" style="flex:1" data-act="dig-math-submit">✨ 암호 풀고 +5 코인 받기!</button>
               </div>
               ${am.tries >= 1 ? `
                 <button class="dq-dig-math-skip" data-act="dig-math-skip">
@@ -5813,7 +5827,7 @@
           <div class="dq-feature-toggle-row">
             <div>
               <b>🧮 화석 발굴 곱셈 챌린지 (누적 ${Number(state.totalMathSolved) || 0}문제 정답)</b>
-              <small>화석 발굴 중 곱셈 암호 문제가 나오며 맞추면 대박 코인 보너스 지급 (발굴권 추가 지급 없음 · 세로셈 연습장 포함)</small>
+              <small>화석 발굴 중 곱셈 암호 문제가 나오며 문제당 +5 코인 · 올정답 시 추가 +5 코인 지급 (발굴권 추가 없음 · 세로셈 연습장 포함)</small>
             </div>
             <button class="dq-switch-btn ${st.enableDigMath ? "on" : ""}" data-act="toggle-feature" data-feat="digMath">
               ${st.enableDigMath ? "🟢 켜짐" : "⚪ 꺼짐"}

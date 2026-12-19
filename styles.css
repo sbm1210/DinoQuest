@@ -5403,6 +5403,9 @@ button {
   align-items: center;
   -webkit-tap-highlight-color: transparent;
 }
+.dq-park-snowman.talking {
+  z-index: 95;
+}
 .dq-park-snowman img {
   width: clamp(46px, 6.4vw, 72px);
   height: clamp(46px, 6.4vw, 72px);
