@@ -1263,6 +1263,23 @@ window.DINO_GEAR = (function () {
         "흑백 쌍검 무사가 두 자루 검으로 오늘 숙제를 완벽하게 수호하고 있어! ☯️",
         "전설의 흑백 쌍검 무사 출격! 어떤 어려운 미션도 단칼에 클리어하자! ✨"
       ]
+    },
+    {
+      id: "pet_snowman",
+      slot: "pet",
+      name: "크리스마스 꼬마 눈사람",
+      icon: "☃️",
+      rarity: "legendary",
+      condText: "🎄 크리스마스 특별 선물 상자에서 획득",
+      target: 999999,
+      metric: () => 0,
+      sprite: "./assets/sprites/pets/pet_snowman.png",
+      glow: "rgba(186, 230, 253, 0.88)",
+      speeches: [
+        "메리 크리스마스! ☃️ 꼬마 눈사람이 별 지팡이로 오늘 숙제를 응원할게! ✨",
+        "하얀 눈이 펄펄~ 지섭이와 함께라면 겨울 탐험도 따뜻하고 신나! ❄️",
+        "반짝반짝 별 마법 뿅! 오늘도 멋지게 올클리어하고 선물 받자! 🎄"
+      ]
     }
   ];
 

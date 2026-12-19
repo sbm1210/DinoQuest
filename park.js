@@ -44,25 +44,51 @@ window.DINO_PARK = (function () {
     [83, 68.5], [90, 71.5], [100, 74]
   ];
 
+  const VOLCANO_GROUND_TOP_PTS = [
+    [0, 45], [12, 44], [22, 43], [30, 38], [35.5, 27],
+    [42.5, 26.5], [46, 33.5], [50, 36.5], [54.5, 38],
+    [59.5, 36.5], [64, 33.5], [72, 27.5], [85, 22], [100, 20]
+  ];
   const VOLCANO_WATER_PTS = [
     [59, 100], [60, 84], [64, 75], [70, 70], [77, 67],
     [82, 68], [88, 70.5], [100, 74]
   ];
 
+  const CORAL_GROUND_TOP_PTS = [
+    [0, 45], [12, 44], [22, 43], [30, 41], [32, 29.2],
+    [69, 29.2], [73, 27], [85, 22], [100, 20]
+  ];
   const CORAL_WATER_PTS = [
     [57, 100], [59, 82], [63, 73.5], [70, 68.5], [77, 66.5],
     [84, 68.5], [91, 71.5], [100, 73.5]
+  ];
+  const CORAL_UPPER_SEA_POLY = [
+    [32, 29.2], [69, 29.2], [65, 36], [62, 40],
+    [58, 42.5], [53, 44], [48, 45], [43, 43.5], [38.5, 42], [35, 37]
   ];
 
   function ptsToPath(pts) {
     return pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0]},${p[1]}`).join(" ");
   }
 
-  function buildZonePaths(groundPts, waterPts) {
+  function pointInPoly(x, y, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1];
+      const xj = poly[j][0], yj = poly[j][1];
+      const intersect = ((yi > y) !== (yj > y)) &&
+        (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function buildZonePaths(groundPts, waterPts, extraWaterPolys = []) {
+    const extraPath = (extraWaterPolys || []).map(poly => `${ptsToPath(poly)} Z`).join(" ");
     return {
       sky: `M0,0 L100,0 ${ptsToPath(groundPts.slice().reverse()).replace(/^M/, "L")} Z`,
-      water: `${ptsToPath(waterPts)} L100,100 Z`,
-      land: `${ptsToPath(groundPts)} L100,100 L0,100 Z ${ptsToPath(waterPts)} L100,100 Z`
+      water: `${ptsToPath(waterPts)} L100,100 Z${extraPath ? ` ${extraPath}` : ""}`,
+      land: `${ptsToPath(groundPts)} L100,100 L0,100 Z ${ptsToPath(waterPts)} L100,100 Z${extraPath ? ` ${extraPath}` : ""}`
     };
   }
 
@@ -138,7 +164,7 @@ window.DINO_PARK = (function () {
       digPos: { x: 82, y: 30 },
       museumLabel: "협곡 박물관",
       digLabel: "협곡 발굴장",
-      groundTopPts: GROUND_TOP_PTS,
+      groundTopPts: VOLCANO_GROUND_TOP_PTS,
       waterTopPts: VOLCANO_WATER_PTS,
       spots: {
         ...PARK_SPOTS,
@@ -174,8 +200,9 @@ window.DINO_PARK = (function () {
       digPos: { x: 82, y: 30 },
       museumLabel: "해양 박물관",
       digLabel: "해변 발굴장",
-      groundTopPts: GROUND_TOP_PTS,
+      groundTopPts: CORAL_GROUND_TOP_PTS,
       waterTopPts: CORAL_WATER_PTS,
+      extraWaterPolys: [CORAL_UPPER_SEA_POLY],
       spots: {
         ...PARK_SPOTS,
         quetzalcoatlus:  { x: 28, y: 16, s: 0.92, motion: "soar",  flip: false, zone: "바다 하늘" },
@@ -203,7 +230,7 @@ window.DINO_PARK = (function () {
 
   const PARK_MAP = new Map(PARKS.map(pk => [pk.id, pk]));
   const PARK_ZONE_PATHS = new Map(
-    PARKS.map(pk => [pk.id, buildZonePaths(pk.groundTopPts, pk.waterTopPts)])
+    PARKS.map(pk => [pk.id, buildZonePaths(pk.groundTopPts, pk.waterTopPts, pk.extraWaterPolys)])
   );
 
   function getPark(id) {
@@ -439,6 +466,11 @@ window.DINO_PARK = (function () {
     const wPts = pk.waterTopPts || WATER_TOP_PTS;
     const gPts = pk.groundTopPts || GROUND_TOP_PTS;
     if (x >= wPts[0][0] && y > interpY(wPts, x)) return "water";
+    if (Array.isArray(pk.extraWaterPolys)) {
+      for (const poly of pk.extraWaterPolys) {
+        if (pointInPoly(x, y, poly)) return "water";
+      }
+    }
     if (y < interpY(gPts, x)) return "sky";
     return "land";
   }

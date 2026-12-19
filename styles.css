@@ -5264,6 +5264,386 @@ button {
   margin-top: auto;
 }
 
+/* ============================================================================
+   SEASONAL CHRISTMAS EVENT BANNER & PARK SNOWMAN
+   ============================================================================ */
+.dq-xmas-banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 11px 15px;
+  border-radius: 18px;
+  background:
+    radial-gradient(280px 120px at 14% 20%, rgba(244, 63, 94, 0.28), transparent 72%),
+    radial-gradient(280px 120px at 88% 20%, rgba(56, 189, 248, 0.22), transparent 72%),
+    linear-gradient(135deg, rgba(58, 16, 26, 0.94), rgba(14, 42, 34, 0.95));
+  border: 1.5px solid rgba(251, 191, 36, 0.56);
+  box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.dq-xmas-snow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.dq-xmas-snow span {
+  position: absolute;
+  top: -8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 6px rgba(186, 230, 253, 0.8);
+  animation: dq-xmas-fall 5.2s linear infinite;
+}
+@keyframes dq-xmas-fall {
+  0%   { transform: translate(0, 0); opacity: 0; }
+  18%  { opacity: 0.9; }
+  100% { transform: translate(14px, 110px); opacity: 0; }
+}
+.dq-xmas-left {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1;
+  min-width: 240px;
+}
+.dq-xmas-pet-ico {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+  animation: dq-hs-bob 2.6s ease-in-out infinite;
+}
+.dq-xmas-title {
+  font-family: "Jua", "Noto Sans KR", sans-serif;
+  font-size: 18px;
+  color: #fef08a;
+}
+.dq-xmas-buff-pill {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(244, 63, 94, 0.28);
+  border: 1px solid rgba(253, 164, 175, 0.58);
+  color: #ffe4e6;
+}
+.dq-xmas-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2f6f0;
+  margin-top: 2px;
+}
+.dq-xmas-gifts {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dq-xmas-gift-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(251, 191, 36, 0.72);
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.9), rgba(127, 29, 29, 0.94));
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.18s ease;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.65);
+}
+.dq-xmas-gift-btn.day {
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.94), rgba(146, 64, 14, 0.96));
+  border-color: #fef08a;
+}
+.dq-xmas-gift-btn:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.dq-xmas-gift-btn:active:not(:disabled) { transform: scale(0.96); }
+.dq-xmas-gift-btn.claimed {
+  background: rgba(16, 42, 36, 0.8);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+  cursor: default;
+  opacity: 0.85;
+}
+.dq-xmas-gift-btn.locked {
+  background: rgba(15, 23, 42, 0.78);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+}
+.dq-xmas-gico { font-size: 20px; line-height: 1; }
+.dq-xmas-gift-btn b { display: block; font-size: 12px; font-weight: 900; line-height: 1.2; }
+.dq-xmas-gift-btn small { display: block; font-size: 10.5px; font-weight: 800; color: #fef08a; margin-top: 1px; }
+.dq-xmas-gift-btn.claimed small { color: #6ee7b7; }
+.dq-xmas-gift-btn.locked small { color: #94a3b8; }
+
+.dq-park-snowman {
+  position: absolute;
+  z-index: 38;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.dq-park-snowman img {
+  width: clamp(46px, 6.4vw, 72px);
+  height: clamp(46px, 6.4vw, 72px);
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+  animation: dq-hs-bob 2.5s ease-in-out infinite;
+  transition: transform 0.16s ease;
+}
+.dq-park-snowman:hover img { transform: scale(1.08); }
+.dq-park-snowman-tag {
+  margin-top: -4px;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(127, 29, 29, 0.9);
+  border: 1px solid rgba(254, 240, 138, 0.8);
+  color: #fef08a;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+}
+.dq-park-snowman.tapped .dq-park-snowman-tag {
+  background: rgba(12, 30, 38, 0.84);
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #bae6fd;
+}
+
+/* ============================================================================
+   FOSSIL DIG MULTIPLICATION CHALLENGE & SCRATCHPAD
+   ============================================================================ */
+.dq-dig-modal.math-open {
+  max-width: 720px;
+  width: min(94vw, 720px);
+}
+.dq-dig-math-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dq-dig-math-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dq-dig-math-badge {
+  font-size: 12.5px;
+  font-weight: 900;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fef08a;
+}
+.dq-dig-math-reward-pill {
+  font-size: 12px;
+  font-weight: 800;
+  color: #a7f3d0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dq-dig-math-grid {
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  gap: 14px;
+  align-items: stretch;
+}
+.dq-dig-math-left {
+  display: flex;
+  flex-direction: column;
+}
+.dq-dig-math-eq {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 13px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(14, 34, 30, 0.96), rgba(9, 20, 18, 0.98));
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  font-family: "Outfit", "Jua", sans-serif;
+  font-size: 30px;
+  font-weight: 900;
+  color: #fff;
+}
+.dq-dig-math-eq .op {
+  color: var(--gold-hi);
+  font-size: 24px;
+}
+.dq-dig-math-eq .ans {
+  min-width: 86px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgba(251, 191, 36, 0.14);
+  border: 2px solid rgba(251, 191, 36, 0.72);
+  color: #fef08a;
+}
+.dq-dig-math-eq .ans.err {
+  border-color: #f87171;
+  background: rgba(248, 113, 113, 0.2);
+  color: #fecaca;
+}
+.dq-dig-math-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tx2);
+  text-align: center;
+  margin: 7px 0 8px;
+}
+.dq-dig-math-hint {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fef08a;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 11px;
+  padding: 7px 10px;
+  margin: 7px 0 8px;
+  line-height: 1.45;
+  text-align: center;
+}
+.dq-dig-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.dq-dig-key {
+  font-family: "Outfit", "Noto Sans KR", sans-serif;
+  font-size: 20px;
+  font-weight: 900;
+  padding: 10px 0;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(30, 56, 50, 0.92), rgba(17, 36, 32, 0.96));
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.dq-dig-key:active { transform: scale(0.94); background: rgba(52, 211, 153, 0.28); }
+.dq-dig-key.fn {
+  background: rgba(15, 23, 42, 0.82);
+  color: #cbd5e1;
+  font-size: 17px;
+}
+.dq-dig-math-skip {
+  margin-top: 7px;
+  background: transparent;
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  color: var(--mut);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.dq-dig-math-skip:hover { color: var(--tx2); border-color: rgba(148, 163, 184, 0.75); }
+.dq-dig-pad-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dq-dig-pad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: #99f6e4;
+}
+.dq-dig-pad-box {
+  position: relative;
+  flex: 1;
+  min-height: 268px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  background:
+    linear-gradient(rgba(125, 211, 252, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, 0.08) 1px, transparent 1px),
+    linear-gradient(180deg, #0b1b24, #09131a);
+  background-size: 24px 24px, 24px 24px, 100% 100%;
+}
+.dq-dig-pad-guide {
+  position: absolute;
+  top: 14px;
+  right: 24px;
+  pointer-events: none;
+  text-align: right;
+  font-family: "Outfit", monospace;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: rgba(186, 230, 253, 0.32);
+  user-select: none;
+}
+.dq-dig-pad-guide .line {
+  width: 96px;
+  height: 2px;
+  margin-top: 4px;
+  margin-left: auto;
+  background: rgba(186, 230, 253, 0.32);
+}
+.dq-dig-pad-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.dq-dig-math-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 13px;
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+.dq-dig-math-summary.perfect {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.58);
+  color: #fef08a;
+}
+.dq-dig-math-coin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold-hi);
+}
+
 /* Portrait / Smaller Screen Tuning */
 @media (max-width: 720px) {
   .dq-app { padding-left: 12px; padding-right: 12px; }
@@ -5275,4 +5655,6 @@ button {
   .dq-timer-float { left: 12px; right: 12px; bottom: 12px; min-width: 0; }
   .dq-admin-reply-row { flex-direction: column; align-items: stretch; }
   .dq-feed-grid { grid-template-columns: 1fr; }
+  .dq-dig-math-grid { grid-template-columns: 1fr; }
+  .dq-dig-pad-box { min-height: 190px; }
 }

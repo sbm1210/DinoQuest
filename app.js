@@ -467,6 +467,10 @@
         reviewAuthMode: "math",            // math | hold | pin
         enableBossRaid: false,             // 기본: 준비중 (부모 모드 설정에서 ON/OFF)
         enableFossil: false,               // 기본: 준비중 (부모 모드 설정에서 ON/OFF)
+        enableDigMath: true,               // 화석 발굴 중 두 자릿수 곱셈 보너스 챌린지 (기본: ON)
+        digMathCount: 2,                   // 1회 발굴당 곱셈 문제 수 (1~3, 기본: 2)
+        digMathLevel: "normal",            // easy | normal | hard
+        christmasPreview: false,           // 크리스마스 이벤트 미리보기 / 수동 연장 토글
         gearOwnedOnly: false,              // 장비 옷장: 보유한 장비만 보기 필터
         parentNote: "지섭아! 숙제 다 끝내고 엄마·아빠 불러줘 🦖",
         muted: true
@@ -522,6 +526,9 @@
       activePark: "island",
       parkPositions: {},
       parkPositionsByPark: {},
+      christmasGiftsClaimed: [],
+      christmasSnowmanDates: [],
+      totalMathSolved: 0,
       devMailboxSeeded: true,
       devMessages: [createSampleDevMessage()]
     };
@@ -559,6 +566,13 @@
     }
     s.settings.enableBossRaid = Boolean(s.settings.enableBossRaid);
     s.settings.enableFossil = Boolean(s.settings.enableFossil);
+    s.settings.enableDigMath = p.settings && p.settings.enableDigMath !== undefined ? Boolean(p.settings.enableDigMath) : true;
+    const rawMathCnt = Number(s.settings.digMathCount);
+    s.settings.digMathCount = [1, 2, 3].includes(rawMathCnt) ? rawMathCnt : 2;
+    if (!["easy", "normal", "hard"].includes(s.settings.digMathLevel)) {
+      s.settings.digMathLevel = "normal";
+    }
+    s.settings.christmasPreview = Boolean(s.settings.christmasPreview);
     s.settings.gearOwnedOnly = Boolean(s.settings.gearOwnedOnly);
     if (!validDinoIds.has(s.partnerDino) || (!DEV_UNLOCK_ALL && !s.unlockedDinos.includes(s.partnerDino))) {
       s.partnerDino = s.unlockedDinos[0];
@@ -623,6 +637,11 @@
     }
     if (!Array.isArray(s.completedFossilRewards)) s.completedFossilRewards = [];
     if (typeof s.totalDigs !== "number" || !Number.isFinite(s.totalDigs)) s.totalDigs = 0;
+    if (!Array.isArray(s.christmasGiftsClaimed)) s.christmasGiftsClaimed = [];
+    s.christmasGiftsClaimed = [...new Set(s.christmasGiftsClaimed.filter(x => typeof x === "string"))];
+    if (!Array.isArray(s.christmasSnowmanDates)) s.christmasSnowmanDates = [];
+    s.christmasSnowmanDates = [...new Set(s.christmasSnowmanDates.filter(x => typeof x === "string"))];
+    if (typeof s.totalMathSolved !== "number" || !Number.isFinite(s.totalMathSolved) || s.totalMathSolved < 0) s.totalMathSolved = 0;
 
     // Normalize custom Jurassic Park dinosaur positions (preserve legacy s.parkPositions for "island")
     const validParkIds = new Set(PARK && Array.isArray(PARK.PARKS) ? PARK.PARKS.map(pk => pk.id) : ["island"]);
@@ -1058,6 +1077,176 @@
     render();
   }
 
+  /* ---- Seasonal Christmas Event (Dec 24 Eve & Dec 25 Christmas Day + Parent Preview) ---- */
+  function getChristmasEventInfo(s = state) {
+    const t = todayStr();
+    const parts = t.split("-");
+    const year = parts[0] || String(new Date().getFullYear());
+    const mmdd = `${parts[1] || "01"}-${parts[2] || "01"}`;
+    const preview = Boolean(s && s.settings && s.settings.christmasPreview);
+    if (mmdd === "12-24") {
+      return {
+        active: true,
+        phase: preview ? "both" : "eve",
+        year,
+        label: "크리스마스 이브 🎄",
+        isPreview: false
+      };
+    }
+    if (mmdd === "12-25") {
+      return {
+        active: true,
+        phase: "day",
+        year,
+        label: "메리 크리스마스! 🎅",
+        isPreview: false
+      };
+    }
+    if (preview) {
+      return {
+        active: true,
+        phase: "both",
+        year,
+        label: "크리스마스 스페셜 (미리보기)",
+        isPreview: true
+      };
+    }
+    return { active: false, phase: null, year, label: "", isPreview: false };
+  }
+
+  function isChristmasEventActive(s = state) {
+    return getChristmasEventInfo(s).active;
+  }
+
+  function claimChristmasGift(kind, btnEl) {
+    const ev = getChristmasEventInfo();
+    if (!ev.active) return;
+    if (kind !== "eve" && kind !== "day") return;
+    if (kind === "day" && ev.phase === "eve") {
+      sfx.error();
+      showToast("🎅 크리스마스 선물은 12월 25일에 열 수 있어요! 내일 다시 열어보세요 🎄", 2800);
+      return;
+    }
+    const key = `${ev.year}-${kind}`;
+    if (!Array.isArray(state.christmasGiftsClaimed)) state.christmasGiftsClaimed = [];
+    if (state.christmasGiftsClaimed.includes(key)) {
+      sfx.tap();
+      showToast("🎁 이미 열어본 크리스마스 선물이에요!", 2200);
+      return;
+    }
+
+    state.christmasGiftsClaimed.push(key);
+    const fossilOn = isFossilEnabled();
+    if (kind === "eve") {
+      addCoins(100, "🎄 크리스마스 이브 산타 깜짝 선물!");
+      if (fossilOn) state.digTickets = (Number(state.digTickets) || 0) + 2;
+      saveState();
+      sfx.fanfare();
+      megaCelebration();
+      flyCoins(btnEl, "+100", 12);
+      const digNote = fossilOn ? " · ⛏️ 발굴권 +2장" : "";
+      triggerDinoHappy(`메리 크리스마스 이브!! 🎄 산타 할아버지가 +100 코인${digNote}을 선물했어요! 🎁`);
+      showToast(`🎁 이브 선물 개봉! +100 ${state.settings.currencyName}${digNote}!`, 3800);
+    } else {
+      let coins = 200;
+      if (fossilOn) state.digTickets = (Number(state.digTickets) || 0) + 3;
+      if (!Array.isArray(state.bonusGear)) state.bonusGear = [];
+      let bonusLabel = "";
+      if (!state.bonusGear.includes("pet_snowman")) {
+        state.bonusGear.push("pet_snowman");
+        bonusLabel = " · ☃️ 꼬마 눈사람 펫 해금!";
+      } else {
+        const santaIds = ["hat_santa", "back_gift_sack", "hand_candycane"];
+        const streak = computeStreak(state);
+        const missingSanta = GEAR ? santaIds.find(id => {
+          const it = GEAR.getItem(id);
+          return it && !GEAR.isItemUnlocked(it, state, streak);
+        }) : null;
+        if (missingSanta) {
+          state.bonusGear.push(missingSanta);
+          const it = GEAR.getItem(missingSanta);
+          bonusLabel = ` · 🎅 [${it.name}] 해금!`;
+        } else {
+          coins += 50;
+          bonusLabel = " (보너스 +50 포함!)";
+        }
+      }
+      addCoins(coins, "🎅 메리 크리스마스 산타 대박 선물!");
+      saveState();
+      sfx.fanfare();
+      megaCelebration();
+      flyCoins(btnEl, `+${coins}`, 14);
+      const digNote = fossilOn ? " · ⛏️ 발굴권 +3장" : "";
+      triggerDinoHappy(`메리 크리스마스!! 🎅☃️ 산타 선물로 +${coins} 코인${bonusLabel}${digNote}!!`);
+      showToast(`🎅 크리스마스 선물 개봉! +${coins} 코인${bonusLabel}${digNote}`, 4500);
+    }
+    render();
+  }
+
+  function tapParkSnowman(btnEl) {
+    if (!isChristmasEventActive()) return;
+    const t = todayStr();
+    if (!Array.isArray(state.christmasSnowmanDates)) state.christmasSnowmanDates = [];
+    const childName = state.settings.childName || "탐험가";
+    if (!state.christmasSnowmanDates.includes(t)) {
+      state.christmasSnowmanDates.push(t);
+      addCoins(15, "☃️ 크리스마스 공원 눈사람 깜짝 선물!");
+      saveState();
+      sfx.fanfare();
+      const r = btnEl?.getBoundingClientRect?.();
+      burstConfetti(r ? r.left + r.width / 2 : window.innerWidth / 2, r ? r.top + r.height / 2 : window.innerHeight / 2, 36, 0.9);
+      flyCoins(btnEl, "+15", 6);
+      showToast(`☃️ 메리 크리스마스! 눈사람이 ${childName}에게 깜짝 선물 +15 ${state.settings.currencyName}을 줬어요! ❄️`, 3600);
+      render();
+    } else {
+      sfx.digSparkle();
+      const lines = [
+        `☃️ 메리 크리스마스 ${childName}! 하얀 눈송이처럼 반짝이는 하루 보내! ❄️`,
+        "☃️ 반짝반짝 별 지팡이 뿅! 오늘도 공룡 친구들이랑 신나게 놀자! ✨",
+        "☃️ 산타 할아버지 선물 상자도 꼭 열어봤지? 🎁🎄"
+      ];
+      showToast(lines[Math.floor(Math.random() * lines.length)], 3000);
+    }
+  }
+
+  /* ---- Fossil Dig Multiplication Challenge (2-Digit Multiplication, Coin Bonus Only) ---- */
+  function generateDigMathProblem(level = "normal", usedKeys = new Set()) {
+    const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      let a = 12, b = 12;
+      if (level === "easy") {
+        a = randInt(12, 49);
+        b = randInt(3, 9);
+        if (a % 10 === 0) continue;
+      } else if (level === "hard") {
+        a = randInt(12, 89);
+        b = randInt(12, 89);
+        if (a % 10 === 0 && b % 10 === 0) continue;
+      } else {
+        // normal: approachable 2-digit x 2-digit (12~39 x 11~29)
+        a = randInt(12, 39);
+        b = randInt(11, 29);
+        if (a % 10 === 0 || b % 10 === 0) continue;
+      }
+      const key = `${a}x${b}`;
+      if (!usedKeys.has(key)) {
+        usedKeys.add(key);
+        const ones = b % 10;
+        const tens = Math.floor(b / 10) * 10;
+        return {
+          a,
+          b,
+          answer: a * b,
+          ones,
+          tens,
+          part1: a * ones,
+          part2: a * tens
+        };
+      }
+    }
+    return { a: 23, b: 14, answer: 322, ones: 4, tens: 10, part1: 92, part2: 230 };
+  }
+
   /* ---- Jurassic Park Diorama, Fossil Museum & Excavation Minigame ---- */
   function getClaimableFossilCount() {
     if (!PARK) return 0;
@@ -1144,6 +1333,12 @@
       amberClaimed: false
     }));
 
+    const mathEnabled = Boolean(state.settings.enableDigMath);
+    const mathTargetCount = mathEnabled ? Math.min(3, Math.max(1, Number(state.settings.digMathCount) || 2)) : 0;
+    const mathLevel = state.settings.digMathLevel || "normal";
+    const usedKeys = new Set();
+    const mathProblems = Array.from({ length: mathTargetCount }, () => generateDigMathProblem(mathLevel, usedKeys));
+
     ui.digModal = {
       targetPart,
       isAmberBonus,
@@ -1151,6 +1346,14 @@
       totalFossilTiles: fossilCells.size,
       foundFossilTiles: 0,
       amberCoinsFound: 0,
+      mathTargetCount,
+      mathLevel,
+      mathProblems,
+      mathTriggeredCount: 0,
+      mathSolvedCount: 0,
+      mathBonusCoins: 0,
+      mathPerfectBonus: 0,
+      activeMath: null,
       finished: false,
       isFreeDev
     };
@@ -1158,9 +1361,47 @@
     render();
   }
 
+  function completeRevealedFossilTile(dig) {
+    dig.foundFossilTiles += 1;
+    sfx.digSparkle();
+    if (dig.foundFossilTiles >= dig.totalFossilTiles) {
+      dig.finished = true;
+      state.totalDigs = (Number(state.totalDigs) || 0) + 1;
+      if (dig.targetPart && !state.fossilParts.includes(dig.targetPart.partId)) {
+        state.fossilParts.push(dig.targetPart.partId);
+        const fObj = PARK.getFossil(dig.targetPart.fossilId);
+        const ownedNow = new Set(state.fossilParts);
+        if (fObj && fObj.parts.every(p => ownedNow.has(`${fObj.id}:${p.key}`))) {
+          showToast(`🎉 ${fObj.name} 5파츠 완성!! 박물관에서 완성 보상과 업적을 받아보세요!`, 4200);
+        }
+      } else if (dig.isAmberBonus) {
+        addCoins(15, "고대 황금 호박 화석 보너스");
+      }
+      if (dig.mathTargetCount > 0 && dig.mathSolvedCount >= dig.mathTargetCount) {
+        dig.mathPerfectBonus = 20;
+        dig.mathBonusCoins += 20;
+        addCoins(20, `화석 발굴 곱셈 올클리어 퍼펙트 보너스 (${dig.mathSolvedCount}/${dig.mathTargetCount})`);
+      }
+      saveState();
+      setTimeout(() => {
+        sfx.fanfare();
+        megaCelebration();
+      }, 160);
+    }
+  }
+
+  function shouldTriggerDigMath(dig) {
+    if (!dig || dig.mathTargetCount <= 0) return false;
+    if (dig.mathTriggeredCount >= dig.mathTargetCount) return false;
+    const nextFindNum = dig.foundFossilTiles + 1; // 1, 2, or 3
+    if (dig.mathTargetCount === 1) return nextFindNum === 2;
+    if (dig.mathTargetCount === 2) return nextFindNum === 1 || nextFindNum === 2;
+    return true; // 3 problems -> on 1st, 2nd, and 3rd fossil tiles
+  }
+
   function tapDigTile(idx) {
     const dig = ui.digModal;
-    if (!dig || dig.finished) return;
+    if (!dig || dig.finished || dig.activeMath) return;
     const tile = dig.tiles[idx];
     if (!tile || tile.layer <= 0) return;
 
@@ -1178,29 +1419,83 @@
         showToast(`✨ 반짝이는 호박 보석 발견! +5 ${state.settings.currencyName}!`, 2200);
       }
       if (tile.hasFossil) {
-        dig.foundFossilTiles += 1;
-        sfx.digSparkle();
-        if (dig.foundFossilTiles >= dig.totalFossilTiles) {
-          dig.finished = true;
-          state.totalDigs = (Number(state.totalDigs) || 0) + 1;
-          if (dig.targetPart && !state.fossilParts.includes(dig.targetPart.partId)) {
-            state.fossilParts.push(dig.targetPart.partId);
-            const fObj = PARK.getFossil(dig.targetPart.fossilId);
-            const ownedNow = new Set(state.fossilParts);
-            if (fObj && fObj.parts.every(p => ownedNow.has(`${fObj.id}:${p.key}`))) {
-              showToast(`🎉 ${fObj.name} 5파츠 완성!! 박물관에서 완성 보상과 업적을 받아보세요!`, 4200);
-            }
-          } else if (dig.isAmberBonus) {
-            addCoins(15, "고대 황금 호박 화석 보너스");
-          }
-          saveState();
-          setTimeout(() => {
-            sfx.fanfare();
-            megaCelebration();
-          }, 160);
+        if (shouldTriggerDigMath(dig)) {
+          const probIdx = dig.mathTriggeredCount;
+          const prob = dig.mathProblems[probIdx] || generateDigMathProblem(dig.mathLevel);
+          dig.mathTriggeredCount += 1;
+          dig.activeMath = {
+            tileIdx: idx,
+            prob,
+            num: dig.mathTriggeredCount,
+            total: dig.mathTargetCount,
+            input: "",
+            tries: 0,
+            feedback: "",
+            error: false
+          };
+          sfx.digSparkle();
+          render();
+          return;
         }
+        completeRevealedFossilTile(dig);
       }
     }
+    render();
+  }
+
+  function submitDigMathAnswer() {
+    const dig = ui.digModal;
+    if (!dig || !dig.activeMath) return;
+    const am = dig.activeMath;
+    const raw = String(am.input || "").trim();
+    if (!raw) {
+      sfx.error();
+      am.error = true;
+      am.feedback = "숫자 키패드로 정답을 먼저 입력해 주세요!";
+      render();
+      return;
+    }
+    const val = Number(raw);
+    if (val === am.prob.answer) {
+      const reward = 25;
+      dig.mathSolvedCount += 1;
+      dig.mathBonusCoins += reward;
+      state.totalMathSolved = (Number(state.totalMathSolved) || 0) + 1;
+      addCoins(reward, `화석 발굴 곱셈 암호 보너스 (${am.prob.a}×${am.prob.b})`);
+      saveState();
+      sfx.approve();
+      burstConfetti(window.innerWidth / 2, window.innerHeight * 0.42, 34, 0.9);
+      showToast(`🎉 정답!! ${am.prob.a} × ${am.prob.b} = ${am.prob.answer}! 보너스 +${reward} ${state.settings.currencyName}!`, 3000);
+      dig.activeMath = null;
+      completeRevealedFossilTile(dig);
+      render();
+    } else {
+      sfx.error();
+      am.tries += 1;
+      am.error = true;
+      am.input = "";
+      const p = am.prob;
+      if (p.tens > 0) {
+        if (am.tries === 1) {
+          am.feedback = `아쉬워요! 힌트: 먼저 ${p.a} × ${p.ones} 을 계산하고, ${p.a} × ${p.tens} 을 더해 보세요! 💡`;
+        } else {
+          am.feedback = `세로셈 힌트: ${p.a} × ${p.ones} = ${p.part1},  ${p.a} × ${p.tens} = ${p.part2} → 둘을 더하면? 🧮`;
+        }
+      } else {
+        am.feedback = `아쉬워요! ${Math.floor(p.a / 10) * 10} × ${p.b} = ${Math.floor(p.a / 10) * 10 * p.b} 와 ${p.a % 10} × ${p.b} = ${(p.a % 10) * p.b} 을 더해 보세요! 💡`;
+      }
+      render();
+    }
+  }
+
+  function skipDigMathChallenge() {
+    const dig = ui.digModal;
+    if (!dig || !dig.activeMath) return;
+    const p = dig.activeMath.prob;
+    sfx.tap();
+    showToast(`🦴 화석 조각은 챙겼어요! (정답은 ${p.a} × ${p.b} = ${p.answer})`, 3200);
+    dig.activeMath = null;
+    completeRevealedFossilTile(dig);
     render();
   }
 
@@ -1434,11 +1729,13 @@
     state.totalFeeds = (Number(state.totalFeeds) || 0) + 1;
     if (!state.dinoFeedDates || typeof state.dinoFeedDates !== "object") state.dinoFeedDates = {};
     state.dinoFeedDates[did] = todayStr();
-    const unlockedVar = addDinoAffinity(did, food.affinity);
+    const xmasBuff = isChristmasEventActive();
+    const gainAff = food.affinity * (xmasBuff ? 2 : 1);
+    const unlockedVar = addDinoAffinity(did, gainAff);
     saveState();
 
     const line = food.lines[Math.floor(Math.random() * food.lines.length)];
-    ui.feedSpeech = `${food.icon} ${line} (❤️ +${food.affinity})`;
+    ui.feedSpeech = `${food.icon} ${line} (❤️ +${gainAff}${xmasBuff ? " · 🎄×2!" : ""})`;
     triggerDinoMood("jump");
 
     if (unlockedVar && unlockedVar.variant) {
@@ -1453,7 +1750,7 @@
       } else {
         burstConfetti(window.innerWidth / 2, window.innerHeight / 2, 22);
       }
-      showToast(`${food.icon} ${d.nick}에게 ${food.name} 먹이주기 성공! ❤️ 호감도 +${food.affinity}`, 2400);
+      showToast(`${food.icon} ${d.nick}에게 ${food.name} 먹이주기 성공! ❤️ 호감도 +${gainAff}${xmasBuff ? " (🎄크리스마스 2배!)" : ""}`, 2600);
     }
 
     if (ui.tab === "park" && ui.parkView === "diorama") {
@@ -1640,10 +1937,16 @@
     state.dayLogs[dateStr].allClearClaimed = true;
     state.dayLogs[dateStr].streakProtected = false;
     state.dayLogs[dateStr].parentApprovedClear = false;
-    const bonus = Number(state.settings.allClearBonus) || 0;
+    const xmasBuff = isChristmasEventActive();
+    const baseBonus = Number(state.settings.allClearBonus) || 0;
+    const bonus = xmasBuff ? baseBonus * 2 : baseBonus;
     state.dayLogs[dateStr].allClearBonusPaid = bonus;
 
-    if (bonus > 0) addCoins(bonus, `일일 올클리어 보너스 (${formatKoDate(dateStr)})`);
+    if (bonus > 0) {
+      addCoins(bonus, xmasBuff
+        ? `🎄 크리스마스 2배! 일일 올클리어 보너스 (${formatKoDate(dateStr)})`
+        : `일일 올클리어 보너스 (${formatKoDate(dateStr)})`);
+    }
     state.totalAllClears += 1;
 
     // Streak update
@@ -2701,6 +3004,9 @@
         </div>
       `;
     } else if (sum.total > 0) {
+      const xmasBuff = isChristmasEventActive();
+      const clearCoinVal = (Number(state.settings.allClearBonus) || 0) * (xmasBuff ? 2 : 1);
+      const xmasTag = xmasBuff ? ` <b style="color:#fda4af">(🎄×2!)</b>` : "";
       if (sum.allClaimed) {
         chestHtml = `
           <div class="dq-chest-bar ready">
@@ -2711,7 +3017,7 @@
                   <strong>🎁 모든 퀘스트 완료! 보물상자가 열려요!</strong>
                   <b class="dq-chest-pct">${sum.claimed} / ${sum.total} 완료 · 100%</b>
                 </div>
-                <span>보너스 ${coinIcon(13)} +${state.settings.allClearBonus} ${esc(state.settings.currencyName)} + 🥚 공룡알 부화 +1${isFossilEnabled() ? " + ⛏️ 발굴권 +1" : ""}</span>
+                <span>보너스 ${coinIcon(13)} +${clearCoinVal} ${esc(state.settings.currencyName)}${xmasTag} + 🥚 공룡알 부화 +1${isFossilEnabled() ? " + ⛏️ 발굴권 +1" : ""}</span>
                 ${progressBarHtml}
               </div>
             </div>
@@ -2730,7 +3036,7 @@
                   <strong>일일 올클리어 보물상자</strong>
                   <b class="dq-chest-pct">${sum.claimed} / ${sum.total} 완료 · ${pct}%</b>
                 </div>
-                <span>모두 끝내면 보너스 ${coinIcon(13)} +${state.settings.allClearBonus} ${esc(state.settings.currencyName)} + 🥚 알 부화 +1${isFossilEnabled() ? " + ⛏️ 발굴권 +1" : ""}!</span>
+                <span>모두 끝내면 보너스 ${coinIcon(13)} +${clearCoinVal} ${esc(state.settings.currencyName)}${xmasTag} + 🥚 알 부화 +1${isFossilEnabled() ? " + ⛏️ 발굴권 +1" : ""}!</span>
                 ${progressBarHtml}
               </div>
             </div>
@@ -2785,8 +3091,63 @@
     `;
   }
 
+  function renderChristmasBanner() {
+    const ev = getChristmasEventInfo();
+    if (!ev.active) return "";
+    const claimed = new Set(state.christmasGiftsClaimed || []);
+    const eveKey = `${ev.year}-eve`;
+    const dayKey = `${ev.year}-day`;
+    const eveDone = claimed.has(eveKey);
+    const dayDone = claimed.has(dayKey);
+    const dayLocked = ev.phase === "eve";
+    const fossilOn = isFossilEnabled();
+    const childName = state.settings.childName || "탐험가";
+
+    return `
+      <section class="dq-xmas-banner">
+        <div class="dq-xmas-snow" aria-hidden="true">
+          <span style="left:6%;animation-delay:0s"></span>
+          <span style="left:22%;animation-delay:1.2s"></span>
+          <span style="left:41%;animation-delay:0.5s"></span>
+          <span style="left:63%;animation-delay:1.9s"></span>
+          <span style="left:81%;animation-delay:0.8s"></span>
+          <span style="left:93%;animation-delay:2.4s"></span>
+        </div>
+        <div class="dq-xmas-left">
+          <img class="dq-xmas-pet-ico" src="./assets/sprites/pets/pet_snowman.png" alt="꼬마 눈사람" draggable="false" />
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+              <strong class="dq-xmas-title">🎄 ${esc(ev.label)}</strong>
+              <span class="dq-xmas-buff-pill">✨ 올클리어 코인 2배 · ❤️ 먹이 친밀도 2배</span>
+            </div>
+            <div class="dq-xmas-sub">
+              ${esc(childName)} 탐험가에게 산타 할아버지 선물이 도착했어요! 공룡 공원의 <b>☃️ 꼬마 눈사람</b>도 눌러보세요!
+            </div>
+          </div>
+        </div>
+        <div class="dq-xmas-gifts">
+          <button class="dq-xmas-gift-btn ${eveDone ? "claimed" : "pulse"}" data-act="christmas-claim-gift" data-val="eve" ${eveDone ? "disabled" : ""}>
+            <span class="dq-xmas-gico">${eveDone ? "✅" : "🎁"}</span>
+            <span>
+              <b>이브 선물 (12/24)</b>
+              <small>${eveDone ? "수령 완료!" : `+100 코인${fossilOn ? " · 발굴권+2" : ""}`}</small>
+            </span>
+          </button>
+          <button class="dq-xmas-gift-btn day ${dayDone ? "claimed" : dayLocked ? "locked" : "pulse"}" data-act="christmas-claim-gift" data-val="day" ${dayDone ? "disabled" : ""}>
+            <span class="dq-xmas-gico">${dayDone ? "✅" : dayLocked ? "🔒" : "🎅"}</span>
+            <span>
+              <b>크리스마스 선물 (12/25)</b>
+              <small>${dayDone ? "수령 완료!" : dayLocked ? "12월 25일에 열려요!" : `+200 · ☃️눈사람 펫${fossilOn ? " · 발굴권+3" : ""}`}</small>
+            </span>
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
   function renderQuestsTab() {
     return `
+      ${renderChristmasBanner()}
       <main class="dq-dashboard">
         <div class="dq-col">
           ${renderPartnerAndEggCard()}
@@ -3568,8 +3929,16 @@
       if (activePark && Array.isArray(activePark.lines)) {
         for (const pl of activePark.lines) base.push(pl);
       }
+      if (isChristmasEventActive()) {
+        base.push(
+          `메리 크리스마스! 🎄 ${childName} 탐험가, 오늘 선물 상자 꼭 열어봐! 🎁`,
+          "산타 할아버지가 공룡 공원에 꼬마 눈사람을 보내주셨대! ☃️✨",
+          "하얀 눈이 펄펄~ 크리스마스엔 코인이랑 친밀도가 2배야! 🎅"
+        );
+      }
       const spot = getParkDinoSpot(d.id);
-      if (spot.y > 66 && spot.x > 64) {
+      const spotTerrain = PARK?.getTerrainAt ? PARK.getTerrainAt(spot.x, spot.y, activePark.id) : (spot.y > 66 && spot.x > 64 ? "water" : "land");
+      if (spotTerrain === "water") {
         base.push(
           activePark.id === "glacier"
             ? "시원한 빙하 호숫가다! 유빙 옆에서 첨벙첨벙~ 🧊"
@@ -3579,7 +3948,7 @@
             ? "알록달록 산호 바닷가다! 물이 너무 맑아! 🪸"
             : "시원한 라군 호숫가다! 물장구 쳐볼까? 💦"
         );
-      } else if (spot.y < 36) {
+      } else if (spotTerrain === "sky") {
         base.push("우와~ 높은 곳에서 보니 공원이 한눈에 다 보여! ⛰️");
       }
     }
@@ -3891,6 +4260,11 @@
     });
 
     const ambientFxHtml = renderParkAmbientFx(activePark);
+    const xmasActive = isChristmasEventActive();
+    const xmasSnowOverlay = xmasActive && activePark.fxType !== "snow"
+      ? renderParkAmbientFx({ fxType: "snow" })
+      : "";
+    const snowmanTappedToday = (state.christmasSnowmanDates || []).includes(todayStr());
     const musPos = activePark.museumPos || { x: 20, y: 29 };
     const digPos = activePark.digPos || { x: 82, y: 30 };
 
@@ -3941,6 +4315,15 @@
           </svg>
         ` : ""}
         ${ambientFxHtml}
+        ${xmasSnowOverlay}
+
+        ${xmasActive ? `
+          <button class="dq-park-snowman ${snowmanTappedToday ? "tapped" : "pulse-glow"}"
+            style="left:13%;top:57%" data-act="park-tap-snowman" title="꼬마 눈사람 터치하기">
+            <img src="./assets/sprites/pets/pet_snowman.png" alt="크리스마스 눈사람" draggable="false" />
+            <span class="dq-park-snowman-tag">${snowmanTappedToday ? "☃️ 메리 크리스마스!" : "🎁 눈사람 선물!"}</span>
+          </button>
+        ` : ""}
 
         <!-- Clickable Museum Pavilion Hotspot -->
         ${fossilOn ? `
@@ -4200,18 +4583,27 @@
     const fossil = dig.targetPart ? PARK.getFossil(dig.targetPart.fossilId) : null;
     const ownedSet = new Set(state.fossilParts || []);
     const ticketsLeft = Number(state.digTickets) || 0;
+    const am = dig.activeMath;
 
     let body = "";
     if (dig.finished) {
       const exhibitTotal = fossil ? fossil.parts.length : 5;
       const exhibitFoundCnt = fossil ? fossil.parts.filter(p => ownedSet.has(`${fossil.id}:${p.key}`)).length : 0;
       const exhibitDone = fossil && exhibitFoundCnt === exhibitTotal;
+      const mathSummaryHtml = dig.mathTargetCount > 0 ? `
+        <div class="dq-dig-math-summary ${dig.mathSolvedCount >= dig.mathTargetCount ? "perfect" : ""}">
+          <span>🧮 곱셈 암호 챌린지: <b>${dig.mathSolvedCount} / ${dig.mathTargetCount} 정답</b></span>
+          ${dig.mathBonusCoins > 0
+            ? `<span class="dq-dig-math-coin">${coinIcon(14)} <b>+${dig.mathBonusCoins} 보너스${dig.mathPerfectBonus > 0 ? " (퍼펙트!)" : ""}</b></span>`
+            : `<span style="color:var(--mut)">다음 발굴에서 다시 도전해 봐요!</span>`}
+        </div>
+      ` : "";
       body = `
         <div class="dq-dig-result">
           ${dig.isAmberBonus ? `
             <div style="font-size:66px;margin:8px 0">💎</div>
             <h2 style="margin:0 0 6px;font-family:'Jua','Noto Sans KR',sans-serif;font-size:26px;color:var(--gold-hi)">고대 황금 호박 보석 발굴!!</h2>
-            <div style="font-size:13.5px;color:var(--tx2);margin-bottom:14px">
+            <div style="font-size:13.5px;color:var(--tx2);margin-bottom:12px">
               모든 ${PARK.ALL_PART_KEYS.length}개 화석 파츠를 완성해서 희귀 호박 보너스 ${coinIcon(14)} <b>+15 ${esc(state.settings.currencyName)}</b>을 얻었어요!
             </div>
           ` : `
@@ -4227,17 +4619,72 @@
             <div style="font-size:14.5px;font-weight:900;color:#fef08a;margin-bottom:8px">
               🦴 ${esc(dig.targetPart.partLabel)} 발굴 성공!
             </div>
-            <div style="font-size:12.5px;color:var(--tx2);background:rgba(9,20,18,.6);padding:10px 12px;border-radius:12px;margin-bottom:14px">
+            <div style="font-size:12.5px;color:var(--tx2);background:rgba(9,20,18,.6);padding:10px 12px;border-radius:12px;margin-bottom:10px">
               ${exhibitDone
                 ? `대박!! ${esc(fossil.name)}의 ${exhibitTotal}개 파츠를 모두 모았어요! 박물관에서 완성 보상을 받아보세요! 🎉`
                 : `박물관 전시대에 자동으로 조립되었어요! 남은 파츠 ${exhibitTotal - exhibitFoundCnt}개를 더 찾아보세요.`}
             </div>
           `}
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          ${mathSummaryHtml}
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px">
             <button class="dq-btn dq-btn-sky" data-act="dig-go-museum">🏛️ 박물관에 전시 보러가기!</button>
             ${ticketsLeft > 0 ? `<button class="dq-btn dq-btn-gold" data-act="open-dig" data-free="0">⛏️ 한 번 더 발굴! (${ticketsLeft})</button>` : ""}
             ${DEV_UNLOCK_ALL ? `<button class="dq-btn dq-btn-ghost dq-btn-sm" data-act="open-dig" data-free="1">🔧 무료 재발굴</button>` : ""}
             <button class="dq-btn dq-btn-ghost dq-btn-sm" data-act="close-dig">닫기</button>
+          </div>
+        </div>
+      `;
+    } else if (am) {
+      const p = am.prob;
+      body = `
+        <div class="dq-dig-math-wrap">
+          <div class="dq-dig-math-top">
+            <span class="dq-dig-math-badge">🔐 고대 곱셈 암호 돌판 (${am.num} / ${am.total})</span>
+            <span class="dq-dig-math-reward-pill">정답 시 ${coinIcon(13)} <b>+25 코인</b> 대박 보너스!</span>
+          </div>
+          <div class="dq-dig-math-grid">
+            <div class="dq-dig-math-left">
+              <div class="dq-dig-math-eq">
+                <span>${p.a}</span>
+                <span class="op">×</span>
+                <span>${p.b}</span>
+                <span class="op">=</span>
+                <span id="dq-dig-math-ans" class="ans ${am.error ? "err" : ""}">${am.input ? esc(am.input) : "?"}</span>
+              </div>
+              ${am.feedback ? `
+                <div class="dq-dig-math-hint">${esc(am.feedback)}</div>
+              ` : `
+                <div class="dq-dig-math-sub">오른쪽 연습장에 손가락·펜으로 세로셈을 써보며 풀어보세요! ✍️</div>
+              `}
+              <div class="dq-dig-keypad">
+                ${["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "back"].map(k => {
+                  const lbl = k === "clear" ? "C" : k === "back" ? "⌫" : k;
+                  return `<button class="dq-dig-key ${k === "clear" || k === "back" ? "fn" : ""}" data-act="dig-math-key" data-val="${k}">${lbl}</button>`;
+                }).join("")}
+              </div>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <button class="dq-btn dq-btn-gold" style="flex:1" data-act="dig-math-submit">✨ 암호 풀고 +25 코인 받기!</button>
+              </div>
+              ${am.tries >= 1 ? `
+                <button class="dq-dig-math-skip" data-act="dig-math-skip">
+                  🦴 이번 문제는 패스하고 화석 조각만 먼저 받기
+                </button>
+              ` : ""}
+            </div>
+            <div class="dq-dig-pad-col">
+              <div class="dq-dig-pad-head">
+                <span>✍️ 세로셈 연습장</span>
+                <button class="dq-btn dq-btn-ghost dq-btn-sm" style="padding:3px 9px;font-size:11px" data-act="dig-math-pad-clear">🧹 지우기</button>
+              </div>
+              <div class="dq-dig-pad-box">
+                <div class="dq-dig-pad-guide" aria-hidden="true">
+                  <div>${p.a}</div>
+                  <div>× ${p.b}</div>
+                  <div class="line"></div>
+                </div>
+                <canvas id="dq-dig-math-canvas" class="dq-dig-pad-canvas" width="320" height="300"></canvas>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -4248,7 +4695,8 @@
             <strong style="color:#fff;font-size:14px">⛏️ 모래와 바위를 톡톡 두드려 숨은 화석을 찾아보세요!</strong>
             <div style="font-size:12px;color:var(--tx2);margin-top:2px">
               발견 진행도: <b style="color:var(--gold-hi)">${dig.foundFossilTiles} / ${dig.totalFossilTiles}</b> 조각 발굴됨
-              ${dig.amberCoinsFound > 0 ? ` · ✨ 호박 +${dig.amberCoinsFound} 코인` : " · 반짝이는 호박 보석도 숨어 있어요!"}
+              ${dig.mathTargetCount > 0 ? ` · 🧮 곱셈 암호 <b>${dig.mathSolvedCount}/${dig.mathTargetCount}</b>` : ""}
+              ${dig.mathBonusCoins > 0 ? ` (+${dig.mathBonusCoins} 코인!)` : dig.amberCoinsFound > 0 ? ` · ✨ 호박 +${dig.amberCoinsFound} 코인` : " · 화석 속에 보너스 암호와 호박이 숨어 있어요!"}
             </div>
           </div>
         </div>
@@ -4279,7 +4727,7 @@
 
     return `
       <div class="dq-modal-backdrop" ${dig.finished ? `data-act="close-dig"` : ""}>
-        <div class="dq-modal dq-dig-modal">
+        <div class="dq-modal dq-dig-modal ${am ? "math-open" : ""}">
           <div class="dq-modal-head">
             <h3>⛏️ 공룡 화석 발굴 현장 ${dig.isFreeDev ? "(🔧 테스트)" : ""}</h3>
           </div>
@@ -4651,11 +5099,13 @@
             <div class="dq-feed-grid">
               ${DINO_FOODS.map(food => {
                 const canFeed = !fedToday && state.coins >= food.cost;
+                const xmasBuff = isChristmasEventActive();
+                const showAff = food.affinity * (xmasBuff ? 2 : 1);
                 return `
                   <button class="dq-feed-card" data-act="feed-dino-item" data-did="${d.id}" data-fid="${food.id}" ${canFeed ? "" : "disabled"}>
                     <span class="dq-feed-ico">${food.icon}</span>
                     <span class="dq-feed-name">${esc(food.name)}</span>
-                    <span class="dq-feed-gain">❤️ 호감도 +${food.affinity}</span>
+                    <span class="dq-feed-gain">❤️ 호감도 +${showAff}${xmasBuff ? " 🎄×2" : ""}</span>
                     <span class="dq-feed-price">${coinSVG(15)} ${food.cost}</span>
                   </button>
                 `;
@@ -5354,10 +5804,51 @@
           <div class="dq-feature-toggle-row">
             <div>
               <b>🏛️ 화석 박물관 & ⛏️ 화석 발굴장</b>
-              <small>공룡 공원 안의 6종 30파츠 화석 조립 박물관과 올클리어 시 얻는 발굴권 미니게임</small>
+              <small>공룡 공원 안의 12종 60파츠 화석 조립 박물관과 올클리어 시 얻는 발굴권 미니게임</small>
             </div>
             <button class="dq-switch-btn ${st.enableFossil ? "on" : ""}" data-act="toggle-feature" data-feat="fossil">
               ${st.enableFossil ? "🟢 켜짐" : "🚧 준비중"}
+            </button>
+          </div>
+          <div class="dq-feature-toggle-row">
+            <div>
+              <b>🧮 화석 발굴 곱셈 챌린지 (누적 ${Number(state.totalMathSolved) || 0}문제 정답)</b>
+              <small>화석 발굴 중 곱셈 암호 문제가 나오며 맞추면 대박 코인 보너스 지급 (발굴권 추가 지급 없음 · 세로셈 연습장 포함)</small>
+            </div>
+            <button class="dq-switch-btn ${st.enableDigMath ? "on" : ""}" data-act="toggle-feature" data-feat="digMath">
+              ${st.enableDigMath ? "🟢 켜짐" : "⚪ 꺼짐"}
+            </button>
+          </div>
+          ${st.enableDigMath ? `
+            <div class="dq-form-grid" style="padding:10px 12px;border-radius:12px;background:rgba(9,20,18,0.45);border:1px solid var(--bd)">
+              <div class="dq-field">
+                <label>1회 발굴당 곱셈 문제 수</label>
+                <select id="set-dig-math-cnt" class="dq-select">
+                  <option value="1" ${Number(st.digMathCount) === 1 ? "selected" : ""}>1문제</option>
+                  <option value="2" ${Number(st.digMathCount || 2) === 2 ? "selected" : ""}>2문제 (추천!)</option>
+                  <option value="3" ${Number(st.digMathCount) === 3 ? "selected" : ""}>3문제</option>
+                </select>
+              </div>
+              <div class="dq-field">
+                <label>곱셈 난이도</label>
+                <select id="set-dig-math-lv" class="dq-select">
+                  <option value="easy" ${st.digMathLevel === "easy" ? "selected" : ""}>쉬움 (두 자릿수 × 한 자릿수)</option>
+                  <option value="normal" ${(st.digMathLevel || "normal") === "normal" ? "selected" : ""}>보통 (12~39 × 11~29 · 추천!)</option>
+                  <option value="hard" ${st.digMathLevel === "hard" ? "selected" : ""}>도전 (12~89 × 12~89)</option>
+                </select>
+              </div>
+              <div style="grid-column:1 / -1;display:flex;justify-content:flex-end">
+                <button class="dq-btn dq-btn-green dq-btn-sm" data-act="save-settings">💾 곱셈 설정 적용</button>
+              </div>
+            </div>
+          ` : ""}
+          <div class="dq-feature-toggle-row">
+            <div>
+              <b>🎄 크리스마스 이벤트 미리보기 (12/24~25 자동 오픈)</b>
+              <small>12월 24·25일에 자동 활성화됩니다. 산타 선물 상자(이브·크리스마스 ☃️눈사람 펫), 2배 버프, 공원 눈사람을 지금 미리 체험할 수 있어요.</small>
+            </div>
+            <button class="dq-switch-btn ${st.christmasPreview ? "on" : ""}" data-act="toggle-feature" data-feat="christmasPreview">
+              ${st.christmasPreview ? "🎄 미리보기 ON" : "📅 날짜 자동"}
             </button>
           </div>
         </div>
@@ -5563,6 +6054,64 @@
     }
     renderToast();
     syncBossBattleFX();
+    bindDigMathPad();
+  }
+
+  function bindDigMathPad() {
+    const canvas = document.getElementById("dq-dig-math-canvas");
+    const am = ui.digModal && ui.digModal.activeMath;
+    if (!canvas || !am) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 3.2;
+
+    if (am.padDataUrl) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      };
+      img.src = am.padDataUrl;
+    }
+
+    let drawing = false;
+    const getPt = ev => {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: ((ev.clientX - r.left) / Math.max(1, r.width)) * canvas.width,
+        y: ((ev.clientY - r.top) / Math.max(1, r.height)) * canvas.height
+      };
+    };
+
+    canvas.addEventListener("pointerdown", ev => {
+      ev.preventDefault();
+      drawing = true;
+      try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+      const p = getPt(ev);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + 0.1, p.y + 0.1);
+      ctx.stroke();
+    });
+
+    canvas.addEventListener("pointermove", ev => {
+      if (!drawing) return;
+      ev.preventDefault();
+      const p = getPt(ev);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    });
+
+    const stopDraw = () => {
+      if (!drawing) return;
+      drawing = false;
+      ctx.closePath();
+      try { am.padDataUrl = canvas.toDataURL(); } catch (_) {}
+    };
+    canvas.addEventListener("pointerup", stopDraw);
+    canvas.addEventListener("pointercancel", stopDraw);
   }
 
   /* ============================================================================
@@ -5795,6 +6344,75 @@
             ? "🏛️ 화석 박물관 & ⛏️ 화석 발굴장을 켰어요!"
             : "🚧 화석 박물관·발굴장을 '준비중'으로 전환했어요");
           render();
+        } else if (feat === "digMath") {
+          state.settings.enableDigMath = !state.settings.enableDigMath;
+          saveState();
+          sfx.approve();
+          showToast(state.settings.enableDigMath
+            ? "🧮 화석 발굴 곱셈 챌린지를 켰어요!"
+            : "⚪ 화석 발굴 곱셈 챌린지를 껐어요");
+          render();
+        } else if (feat === "christmasPreview") {
+          state.settings.christmasPreview = !state.settings.christmasPreview;
+          saveState();
+          sfx.approve();
+          showToast(state.settings.christmasPreview
+            ? "🎄 크리스마스 이벤트 미리보기를 켰어요!"
+            : "📅 크리스마스 이벤트를 12/24~25 자동 모드로 전환했어요");
+          render();
+        }
+        break;
+      }
+
+      case "christmas-claim-gift":
+        claimChristmasGift(btn.dataset.val, btn);
+        break;
+
+      case "park-tap-snowman":
+        tapParkSnowman(btn);
+        break;
+
+      case "dig-math-key": {
+        const am = ui.digModal && ui.digModal.activeMath;
+        if (!am) break;
+        const val = btn.dataset.val;
+        sfx.tap();
+        if (val === "clear") am.input = "";
+        else if (val === "back") am.input = String(am.input || "").slice(0, -1);
+        else if (String(am.input || "").length < 5) am.input = `${am.input || ""}${val}`;
+        am.error = false;
+        const ansEl = document.getElementById("dq-dig-math-ans");
+        if (ansEl) {
+          ansEl.textContent = am.input || "?";
+          ansEl.classList.remove("err");
+        } else {
+          render();
+        }
+        break;
+      }
+
+      case "dig-math-submit": {
+        const am = ui.digModal && ui.digModal.activeMath;
+        const c = document.getElementById("dq-dig-math-canvas");
+        if (am && c) {
+          try { am.padDataUrl = c.toDataURL(); } catch (_) {}
+        }
+        submitDigMathAnswer();
+        break;
+      }
+
+      case "dig-math-skip":
+        skipDigMathChallenge();
+        break;
+
+      case "dig-math-pad-clear": {
+        sfx.tap();
+        const am = ui.digModal && ui.digModal.activeMath;
+        if (am) am.padDataUrl = "";
+        const c = document.getElementById("dq-dig-math-canvas");
+        if (c) {
+          const ctx = c.getContext("2d");
+          if (ctx) ctx.clearRect(0, 0, c.width, c.height);
         }
         break;
       }
@@ -6841,6 +7459,15 @@
         state.settings.approvalMode = document.getElementById("set-mode")?.value || "parent_then_claim";
         state.settings.reviewAuthMode = document.getElementById("set-review-auth")?.value || "math";
         state.settings.parentNote = (document.getElementById("set-note")?.value || "").trim();
+        const dmCntEl = document.getElementById("set-dig-math-cnt");
+        if (dmCntEl) {
+          const n = Number(dmCntEl.value);
+          state.settings.digMathCount = [1, 2, 3].includes(n) ? n : 2;
+        }
+        const dmLvEl = document.getElementById("set-dig-math-lv");
+        if (dmLvEl && ["easy", "normal", "hard"].includes(dmLvEl.value)) {
+          state.settings.digMathLevel = dmLvEl.value;
+        }
         saveState();
         sfx.approve();
         showToast("✅ 설정이 저장되었어요");
