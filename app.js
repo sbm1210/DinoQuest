@@ -469,7 +469,7 @@
         enableFossil: false,               // 기본: 준비중 (부모 모드 설정에서 ON/OFF)
         enableDigMath: true,               // 화석 발굴 중 두 자릿수 곱셈 보너스 챌린지 (기본: ON)
         digMathCount: 2,                   // 1회 발굴당 곱셈 문제 수 (1~3, 기본: 2)
-        digMathLevel: "normal",            // easy | normal | hard
+        digMathLevel: "hard",              // easy | normal | hard (기본: 도전 12~89×12~89)
         christmasPreview: false,           // 크리스마스 이벤트 미리보기 / 수동 연장 토글
         gearOwnedOnly: false,              // 장비 옷장: 보유한 장비만 보기 필터
         parentNote: "지섭아! 숙제 다 끝내고 엄마·아빠 불러줘 🦖",
@@ -570,7 +570,7 @@
     const rawMathCnt = Number(s.settings.digMathCount);
     s.settings.digMathCount = [1, 2, 3].includes(rawMathCnt) ? rawMathCnt : 2;
     if (!["easy", "normal", "hard"].includes(s.settings.digMathLevel)) {
-      s.settings.digMathLevel = "normal";
+      s.settings.digMathLevel = "hard";
     }
     s.settings.christmasPreview = Boolean(s.settings.christmasPreview);
     s.settings.gearOwnedOnly = Boolean(s.settings.gearOwnedOnly);
@@ -1212,7 +1212,7 @@
   }
 
   /* ---- Fossil Dig Multiplication Challenge (2-Digit Multiplication, Coin Bonus Only) ---- */
-  function generateDigMathProblem(level = "normal", usedKeys = new Set()) {
+  function generateDigMathProblem(level = "hard", usedKeys = new Set()) {
     const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
     for (let attempt = 0; attempt < 40; attempt++) {
       let a = 12, b = 12;
@@ -1337,7 +1337,7 @@
 
     const mathEnabled = Boolean(state.settings.enableDigMath);
     const mathTargetCount = mathEnabled ? Math.min(3, Math.max(1, Number(state.settings.digMathCount) || 2)) : 0;
-    const mathLevel = state.settings.digMathLevel || "normal";
+    const mathLevel = state.settings.digMathLevel || "hard";
     const usedKeys = new Set();
     const mathProblems = Array.from({ length: mathTargetCount }, () => generateDigMathProblem(mathLevel, usedKeys));
 
@@ -5846,9 +5846,9 @@
               <div class="dq-field">
                 <label>곱셈 난이도</label>
                 <select id="set-dig-math-lv" class="dq-select">
+                  <option value="hard" ${(st.digMathLevel || "hard") === "hard" ? "selected" : ""}>도전 (12~89 × 12~89 · 기본)</option>
+                  <option value="normal" ${st.digMathLevel === "normal" ? "selected" : ""}>보통 (12~39 × 11~29)</option>
                   <option value="easy" ${st.digMathLevel === "easy" ? "selected" : ""}>쉬움 (두 자릿수 × 한 자릿수)</option>
-                  <option value="normal" ${(st.digMathLevel || "normal") === "normal" ? "selected" : ""}>보통 (12~39 × 11~29 · 추천!)</option>
-                  <option value="hard" ${st.digMathLevel === "hard" ? "selected" : ""}>도전 (12~89 × 12~89)</option>
                 </select>
               </div>
               <div style="grid-column:1 / -1;display:flex;justify-content:flex-end">

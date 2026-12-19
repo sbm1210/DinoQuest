@@ -2,7 +2,7 @@
    DINO QUEST · Offline PWA Service Worker (Cache-First with Background Update)
    ============================================================================ */
 
-const CACHE_NAME = "dinoquest-cache-v64";
+const CACHE_NAME = "dinoquest-cache-v65";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -10,12 +10,12 @@ const PRECACHE_ASSETS = [
   "./icon.svg",
   "./icon-180.png",
   "./icon-512.png",
-  "./styles.css?v=64",
-  "./gear.js?v=64",
-  "./dinos.js?v=64",
-  "./park.js?v=64",
-  "./sound.js?v=64",
-  "./app.js?v=64",
+  "./styles.css?v=65",
+  "./gear.js?v=65",
+  "./dinos.js?v=65",
+  "./park.js?v=65",
+  "./sound.js?v=65",
+  "./app.js?v=65",
   "./assets/sprites/pets/pet_ptero.png",
   "./assets/sprites/pets/pet_egg.png",
   "./assets/sprites/pets/pet_drone.png",
