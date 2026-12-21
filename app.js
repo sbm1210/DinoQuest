@@ -500,11 +500,13 @@
         { id: "tpl_eng", title: "영어 단어 & 듣기", detail: "오늘 분량 따라 말하기", category: "eng", coins: 15, timerMin: 15, days: [1, 3, 5] },
         { id: "tpl_kor", title: "국어 문제집 / 받아쓰기", detail: "바른 글씨로 또박또박 쓰기", category: "kor", coins: 10, timerMin: 0, days: [2, 4] }
       ],
+      templateHistory: [],
       dayOverrides: {},
       dayLogs: {},
       bossTemplates: [
         { id: "boss_diary", title: "주간 보스: 일기 2편 쓰기", detail: "이번 주 안에 완성해서 검사받기!", category: "kor", coins: 30, recurring: true, weekKey: null }
       ],
+      bossTemplateHistory: [],
       bossLogs: {},
       bossRaidLogs: {},
       totalBossDefeats: 0,
@@ -578,7 +580,9 @@
       s.partnerDino = s.unlockedDinos[0];
     }
     if (!Array.isArray(s.templates)) s.templates = def.templates;
+    s.templateHistory = normalizeTemplateHistory(p.templateHistory);
     if (!Array.isArray(s.bossTemplates)) s.bossTemplates = def.bossTemplates;
+    s.bossTemplateHistory = normalizeBossTemplateHistory(p.bossTemplateHistory);
     if (!Array.isArray(s.shopItems)) s.shopItems = def.shopItems;
     // Migration v1 -> v2: remove default game/YouTube shop reward automatically
     if ((p.version || 1) < 2) {
@@ -831,15 +835,199 @@
   };
 
   /* ---- Core Domain Logic ---- */
-  function getQuestsForDate(dateStr) {
-    const ov = state.dayOverrides[dateStr] || {};
+  function cloneTemplatesList(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(t => ({
+      ...t,
+      days: Array.isArray(t.days) ? [...t.days] : []
+    }));
+  }
+
+  function cloneBossTemplatesList(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(b => ({ ...b }));
+  }
+
+  function normalizeTemplateHistory(rawHist) {
+    if (!Array.isArray(rawHist)) return [];
+    const byFrom = new Map();
+    for (const entry of rawHist) {
+      if (!entry || typeof entry !== "object") continue;
+      const from = typeof entry.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(entry.from) ? entry.from : null;
+      if (!from || !Array.isArray(entry.templates)) continue;
+      byFrom.set(from, {
+        from,
+        templates: cloneTemplatesList(entry.templates)
+      });
+    }
+    return Array.from(byFrom.values()).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  }
+
+  function normalizeBossTemplateHistory(rawHist) {
+    if (!Array.isArray(rawHist)) return [];
+    const byFrom = new Map();
+    for (const entry of rawHist) {
+      if (!entry || typeof entry !== "object") continue;
+      const from = typeof entry.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(entry.from) ? entry.from : null;
+      if (!from || !Array.isArray(entry.templates)) continue;
+      byFrom.set(from, {
+        from,
+        templates: cloneBossTemplatesList(entry.templates)
+      });
+    }
+    return Array.from(byFrom.values()).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  }
+
+  function getTemplatesForDate(dateStr, s = state) {
+    const hist = s && Array.isArray(s.templateHistory) ? s.templateHistory : null;
+    if (!hist || hist.length === 0) {
+      return Array.isArray(s?.templates) ? s.templates : [];
+    }
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const entry = hist[i];
+      if (entry && typeof entry.from === "string" && entry.from <= dateStr && Array.isArray(entry.templates)) {
+        return entry.templates;
+      }
+    }
+    return Array.isArray(hist[0]?.templates) ? hist[0].templates : (Array.isArray(s?.templates) ? s.templates : []);
+  }
+
+  function isTodayScheduleLocked(s = state) {
+    const today = todayStr();
+    const tomorrow = addDays(today, 1);
+    if (isDayAllCleared(today, s)) {
+      return { locked: true, reason: "오늘 이미 올클리어 완료됨", scheduledFrom: tomorrow };
+    }
+    if (s.dayLogs?.[today]?.streakProtected) {
+      return { locked: true, reason: "오늘 연속 보호 적용됨", scheduledFrom: tomorrow };
+    }
+    if (s.dayOverrides?.[today]?.isRestDay) {
+      return { locked: true, reason: "오늘 쉬는 날로 지정됨", scheduledFrom: tomorrow };
+    }
+    const hist = Array.isArray(s.templateHistory) ? s.templateHistory : [];
+    const latestFrom = hist.length > 0 ? hist[hist.length - 1].from : "";
+    if (latestFrom > today) {
+      return { locked: true, reason: `${formatKoDate(latestFrom)}부터 적용 예약 중`, scheduledFrom: latestFrom };
+    }
+    return { locked: false, reason: "", scheduledFrom: today };
+  }
+
+  function commitTemplatesChange(nextTemplates, opts = {}) {
+    const today = todayStr();
+    const tomorrow = addDays(today, 1);
+    const prevLive = cloneTemplatesList(state.templates);
+    const nextClean = cloneTemplatesList(nextTemplates);
+
+    if (!Array.isArray(state.templateHistory)) state.templateHistory = [];
+
+    // Freeze all past dates (< effectiveFrom) by preserving the prior schedule as baseline
+    if (state.templateHistory.length === 0) {
+      state.templateHistory.push({
+        from: "0000-01-01",
+        templates: prevLive
+      });
+    }
+
+    const lockInfo = isTodayScheduleLocked(state);
+    let effectiveFrom = today;
+    let deferredReason = "";
+
+    if (opts.applyFromTomorrow) {
+      effectiveFrom = tomorrow;
+      deferredReason = "내일부터 적용 선택";
+    } else if (lockInfo.locked) {
+      effectiveFrom = lockInfo.scheduledFrom && lockInfo.scheduledFrom > tomorrow ? lockInfo.scheduledFrom : tomorrow;
+      deferredReason = lockInfo.reason;
+    } else {
+      // Protect today's already-started/completed quests from disappearing if deleted or moved off today's weekday
+      const todayDow = parseDateStr(today).getDay();
+      const todayQuestsLog = state.dayLogs?.[today]?.quests || {};
+      const nextTodayIds = new Set(
+        nextClean.filter(t => Array.isArray(t.days) && t.days.includes(todayDow)).map(t => t.id)
+      );
+      const todayActivePrev = getTemplatesForDate(today, state);
+      for (const prevTpl of todayActivePrev) {
+        const st = todayQuestsLog[prevTpl.id]?.status;
+        if (st && st !== "todo" && !nextTodayIds.has(prevTpl.id)) {
+          effectiveFrom = tomorrow;
+          deferredReason = "오늘 이미 진행한 숙제 보호";
+          break;
+        }
+      }
+    }
+
+    const lastEntry = state.templateHistory[state.templateHistory.length - 1];
+    if (lastEntry && lastEntry.from > effectiveFrom) {
+      effectiveFrom = lastEntry.from;
+    }
+
+    const existingIdx = state.templateHistory.findIndex(e => e.from === effectiveFrom);
+    if (existingIdx >= 0) {
+      state.templateHistory[existingIdx].templates = cloneTemplatesList(nextClean);
+    } else {
+      state.templateHistory.push({
+        from: effectiveFrom,
+        templates: cloneTemplatesList(nextClean)
+      });
+      state.templateHistory.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+    }
+
+    state.templates = nextClean;
+    return { effectiveFrom, isDeferred: effectiveFrom > today, deferredReason };
+  }
+
+  function getBossTemplatesForWeek(weekKey, s = state) {
+    const hist = s && Array.isArray(s.bossTemplateHistory) ? s.bossTemplateHistory : null;
+    if (!hist || hist.length === 0) {
+      return Array.isArray(s?.bossTemplates) ? s.bossTemplates : [];
+    }
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const entry = hist[i];
+      if (entry && typeof entry.from === "string" && entry.from <= weekKey && Array.isArray(entry.templates)) {
+        return entry.templates;
+      }
+    }
+    return Array.isArray(hist[0]?.templates) ? hist[0].templates : (Array.isArray(s?.bossTemplates) ? s.bossTemplates : []);
+  }
+
+  function commitBossTemplatesChange(nextBossTemplates, targetWeekKey = null) {
+    const curWeek = getWeekKey(todayStr());
+    const prevLive = cloneBossTemplatesList(state.bossTemplates);
+    const nextClean = cloneBossTemplatesList(nextBossTemplates);
+
+    if (!Array.isArray(state.bossTemplateHistory)) state.bossTemplateHistory = [];
+    if (state.bossTemplateHistory.length === 0) {
+      state.bossTemplateHistory.push({
+        from: "0000-01-01",
+        templates: prevLive
+      });
+    }
+
+    const effWeek = targetWeekKey && targetWeekKey > curWeek ? targetWeekKey : curWeek;
+    const existingIdx = state.bossTemplateHistory.findIndex(e => e.from === effWeek);
+    if (existingIdx >= 0) {
+      state.bossTemplateHistory[existingIdx].templates = cloneBossTemplatesList(nextClean);
+    } else {
+      state.bossTemplateHistory.push({
+        from: effWeek,
+        templates: cloneBossTemplatesList(nextClean)
+      });
+      state.bossTemplateHistory.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+    }
+
+    state.bossTemplates = nextClean;
+  }
+
+  function getQuestsForDate(dateStr, s = state) {
+    const ov = s.dayOverrides?.[dateStr] || {};
     if (ov.isRestDay) return [];
     const dow = parseDateStr(dateStr).getDay();
     const disabled = new Set(ov.disabledTemplates || []);
     const edited = ov.editedTemplates || {};
     const list = [];
+    const templatesForDay = getTemplatesForDate(dateStr, s);
 
-    for (const tpl of state.templates) {
+    for (const tpl of templatesForDay) {
       if (!Array.isArray(tpl.days) || !tpl.days.includes(dow)) continue;
       if (disabled.has(tpl.id)) continue;
       const patch = edited[tpl.id] || {};
@@ -871,8 +1059,8 @@
     state.dayLogs[dateStr].quests[questId] = { ...cur, ...patch, updatedAt: Date.now() };
   }
 
-  function getBossQuestsForWeek(weekKey) {
-    return state.bossTemplates.filter(b => b.recurring || b.weekKey === weekKey);
+  function getBossQuestsForWeek(weekKey, s = state) {
+    return getBossTemplatesForWeek(weekKey, s).filter(b => b.recurring || b.weekKey === weekKey);
   }
 
   function getBossLog(weekKey, bossId) {
@@ -1556,8 +1744,9 @@
         const disabled = ov.disabledTemplates;
         let hasActive = Array.isArray(ov.extraQuests) && ov.extraQuests.length > 0;
         if (!hasActive) {
-          for (let j = 0; j < s.templates.length; j++) {
-            const tpl = s.templates[j];
+          const tpls = getTemplatesForDate(cursor, s);
+          for (let j = 0; j < tpls.length; j++) {
+            const tpl = tpls[j];
             if (Array.isArray(tpl.days) && tpl.days.includes(dow) && (!disabled || !disabled.includes(tpl.id))) {
               hasActive = true;
               break;
@@ -5450,8 +5639,28 @@
   function renderAdminTemplatesSub() {
     const editTpl = ui.adminEditingTplId ? state.templates.find(t => t.id === ui.adminEditingTplId) : null;
     const defaultDays = editTpl ? editTpl.days : [1, 2, 3, 4, 5];
+    const today = todayStr();
+    const tomorrow = addDays(today, 1);
+    const lockInfo = isTodayScheduleLocked(state);
+    const nextEffective = lockInfo.scheduledFrom || tomorrow;
 
     return `
+      <div class="dq-protect-banner" style="margin-top:0;margin-bottom:12px">
+        <span style="font-size:20px">🛡️</span>
+        <div>
+          ${lockInfo.locked
+            ? `지난 기록과 오늘 기록이 안전하게 보호돼요! (${esc(lockInfo.reason)})`
+            : `지난 날짜의 숙제·연속 보호·업적 기록은 안전하게 보호돼요!`
+          }
+          <small>
+            ${lockInfo.locked
+              ? `주간 숙제를 변경해도 지난 날짜와 오늘 기록은 바뀌지 않으며, 변경 내용은 <b>${formatKoDate(nextEffective)}</b>부터 적용됩니다.`
+              : `주간 숙제를 추가·수정·삭제해도 어제까지의 기록·연속 달성·업적에는 영향을 주지 않고, 오늘(${formatKoDate(today)})부터 적용됩니다.`
+            }
+          </small>
+        </div>
+      </div>
+
       <div class="dq-section-box">
         <div class="dq-section-h">
           <span>${editTpl ? "✏️ 기본 숙제 수정" : "➕ 새 주간 반복 숙제 추가"}</span>
@@ -5494,7 +5703,14 @@
             <button type="button" class="dq-day-pill" data-act="preset-days" data-val="0,6">주말</button>
           </div>
         </div>
-        <div style="margin-top:12px;display:flex;justify-content:flex-end">
+        <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          ${lockInfo.locked
+            ? `<span style="font-size:12px;color:#bae6fd;font-weight:700">📅 ${formatKoDate(nextEffective)}부터 자동 적용 (오늘 기록 보호)</span>`
+            : `<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--tx2);font-weight:700;cursor:pointer">
+                <input type="checkbox" id="tpl-from-tomorrow" style="width:16px;height:16px;accent-color:#38bdf8" />
+                내일(${formatKoDate(tomorrow)})부터 적용하기 (오늘 숙제는 그대로 유지)
+              </label>`
+          }
           <button class="dq-btn dq-btn-green" data-act="save-tpl">
             ${editTpl ? "💾 수정 저장" : "➕ 주간 시간표에 추가"}
           </button>
@@ -5537,7 +5753,7 @@
     const weekDays = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
     const ov = state.dayOverrides[dStr] || {};
     const dow = parseDateStr(dStr).getDay();
-    const dayTemplates = state.templates.filter(t => t.days.includes(dow));
+    const dayTemplates = getTemplatesForDate(dStr).filter(t => Array.isArray(t.days) && t.days.includes(dow));
     const disabled = new Set(ov.disabledTemplates || []);
     const edited = ov.editedTemplates || {};
     const extras = ov.extraQuests || [];
@@ -7241,18 +7457,35 @@
         const timerMin = Math.max(0, Number(document.getElementById("tpl-timer")?.value) || 0);
         const days = Array.from(document.querySelectorAll("#tpl-days-wrap [data-day].on")).map(el => Number(el.dataset.day));
         if (days.length === 0) { showToast("요일을 1개 이상 선택해 주세요"); return; }
+        const applyFromTomorrow = Boolean(document.getElementById("tpl-from-tomorrow")?.checked);
 
-        if (ui.adminEditingTplId) {
-          const idx = state.templates.findIndex(t => t.id === ui.adminEditingTplId);
-          if (idx >= 0) state.templates[idx] = { ...state.templates[idx], title, detail, category, coins, timerMin, days };
+        const nextTemplates = cloneTemplatesList(state.templates);
+        const isEdit = Boolean(ui.adminEditingTplId);
+        if (isEdit) {
+          const idx = nextTemplates.findIndex(t => t.id === ui.adminEditingTplId);
+          if (idx >= 0) nextTemplates[idx] = { ...nextTemplates[idx], title, detail, category, coins, timerMin, days };
           ui.adminEditingTplId = null;
-          showToast("✅ 기본 숙제가 수정되었어요");
         } else {
-          state.templates.push({ id: uid("tpl"), title, detail, category, coins, timerMin, days });
-          showToast("✅ 새 주간 숙제가 추가되었어요");
+          nextTemplates.push({ id: uid("tpl"), title, detail, category, coins, timerMin, days });
         }
+        const res = commitTemplatesChange(nextTemplates, { applyFromTomorrow });
         saveState();
         sfx.approve();
+        if (res.isDeferred) {
+          showToast(
+            isEdit
+              ? `✅ 기본 숙제 수정 완료! (${formatKoDate(res.effectiveFrom)}부터 적용 · 지난/오늘 기록 유지)`
+              : `✅ 새 주간 숙제 추가 완료! (${formatKoDate(res.effectiveFrom)}부터 적용 · 지난/오늘 기록 유지)`,
+            3200
+          );
+        } else {
+          showToast(
+            isEdit
+              ? "✅ 기본 숙제가 수정되었어요 (오늘부터 적용 · 지난 기록 유지)"
+              : "✅ 새 주간 숙제가 추가되었어요 (오늘부터 적용 · 지난 기록 유지)",
+            2800
+          );
+        }
         render();
         break;
       }
@@ -7269,17 +7502,25 @@
         const dir = Number(btn.dataset.dir);
         const ni = idx + dir;
         if (ni < 0 || ni >= state.templates.length) return;
-        [state.templates[idx], state.templates[ni]] = [state.templates[ni], state.templates[idx]];
+        const nextTemplates = cloneTemplatesList(state.templates);
+        [nextTemplates[idx], nextTemplates[ni]] = [nextTemplates[ni], nextTemplates[idx]];
+        commitTemplatesChange(nextTemplates);
         saveState();
         render();
         break;
       }
       case "del-tpl": {
-        if (!window.confirm("이 기본 숙제를 주간 시간표에서 삭제할까요?")) return;
-        state.templates = state.templates.filter(t => t.id !== btn.dataset.tid);
+        if (!window.confirm("이 기본 숙제를 주간 시간표에서 삭제할까요?\n(지난 날짜의 숙제·연속 달성 기록은 그대로 유지됩니다)")) return;
+        const nextTemplates = cloneTemplatesList(state.templates).filter(t => t.id !== btn.dataset.tid);
         if (ui.adminEditingTplId === btn.dataset.tid) ui.adminEditingTplId = null;
+        const res = commitTemplatesChange(nextTemplates);
         saveState();
-        showToast("삭제되었어요");
+        showToast(
+          res.isDeferred
+            ? `삭제되었어요 (${formatKoDate(res.effectiveFrom)}부터 적용 · 지난/오늘 기록 유지)`
+            : "삭제되었어요 (지난 날짜 기록은 그대로 유지돼요)",
+          3000
+        );
         render();
         break;
       }
@@ -7297,6 +7538,9 @@
         const dStr = btn.dataset.date;
         if (!state.dayOverrides[dStr]) state.dayOverrides[dStr] = {};
         state.dayOverrides[dStr].isRestDay = !state.dayOverrides[dStr].isRestDay;
+        clearRenderCache();
+        const curStreak = computeStreak(state);
+        if (curStreak > state.bestStreak) state.bestStreak = curStreak;
         saveState();
         showToast(state.dayOverrides[dStr].isRestDay ? "💤 쉬는 날로 지정했어요" : "쉬는 날을 해제했어요");
         render();
@@ -7310,6 +7554,9 @@
         if (arr.has(tid)) arr.delete(tid);
         else arr.add(tid);
         state.dayOverrides[dStr].disabledTemplates = Array.from(arr);
+        clearRenderCache();
+        const curStreak = computeStreak(state);
+        if (curStreak > state.bestStreak) state.bestStreak = curStreak;
         saveState();
         render();
         break;
@@ -7317,7 +7564,7 @@
       case "ov-edit-tpl": {
         const dStr = btn.dataset.date;
         const tid = btn.dataset.tid;
-        const tpl = state.templates.find(t => t.id === tid);
+        const tpl = getTemplatesForDate(dStr).find(t => t.id === tid);
         if (!tpl) return;
         const cur = state.dayOverrides[dStr]?.editedTemplates?.[tid] || {};
         const newTitle = window.prompt(`${formatKoDate(dStr)} 이날만 바꿀 숙제 이름:`, cur.title ?? tpl.title);
@@ -7356,6 +7603,9 @@
         if (state.dayOverrides[dStr]?.extraQuests) {
           state.dayOverrides[dStr].extraQuests = state.dayOverrides[dStr].extraQuests.filter(x => x.id !== btn.dataset.eid);
         }
+        clearRenderCache();
+        const curStreak = computeStreak(state);
+        if (curStreak > state.bestStreak) state.bestStreak = curStreak;
         saveState();
         render();
         break;
@@ -7369,7 +7619,7 @@
         const category = document.getElementById("boss-cat")?.value || "dino";
         const coins = Math.max(1, Number(document.getElementById("boss-coins")?.value) || 30);
         const recurring = document.getElementById("boss-rec")?.value === "1";
-        state.bossTemplates.push({
+        const newBoss = {
           id: uid("boss"),
           title,
           detail,
@@ -7377,19 +7627,23 @@
           coins,
           recurring,
           weekKey: recurring ? null : getWeekKey(ui.selectedDate)
-        });
+        };
+        const nextBosses = [...cloneBossTemplatesList(state.bossTemplates), newBoss];
+        commitBossTemplatesChange(nextBosses);
         saveState();
         sfx.approve();
-        showToast("⚔️ 주간 보스 퀘스트를 추가했어요");
+        showToast("⚔️ 주간 보스 퀘스트를 추가했어요 (지난 주 기록 유지)");
         render();
         break;
       }
-      case "del-boss":
-        state.bossTemplates = state.bossTemplates.filter(b => b.id !== btn.dataset.bid);
+      case "del-boss": {
+        const nextBosses = cloneBossTemplatesList(state.bossTemplates).filter(b => b.id !== btn.dataset.bid);
+        commitBossTemplatesChange(nextBosses);
         saveState();
-        showToast("삭제되었어요");
+        showToast("삭제되었어요 (지난 주 기록은 유지돼요)");
         render();
         break;
+      }
 
       /* Admin Shop & Coin Adjust */
       case "quick-coin": {
