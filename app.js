@@ -106,7 +106,7 @@
       id: "berry",
       icon: "🍓",
       name: "달콤 열매",
-      cost: 5,
+      cost: 3,
       affinity: 1,
       lines: [
         "아삭아삭! 달콤해~ 고마워! 🍓",
@@ -118,8 +118,8 @@
       id: "steak",
       icon: "🍖",
       name: "영양 간식",
-      cost: 12,
-      affinity: 2,
+      cost: 8,
+      affinity: 3,
       lines: [
         "우와! 내가 제일 좋아하는 맛이야! 🍖✨",
         "배부르고 든든해! 최고야! 💪❤️",
@@ -130,8 +130,8 @@
       id: "amber",
       icon: "🍯",
       name: "황금 호박 젤리",
-      cost: 20,
-      affinity: 3,
+      cost: 15,
+      affinity: 6,
       lines: [
         "반짝반짝 황금 젤리!! 정말 사랑해! 🍯💛",
         "호감도가 쑥쑥 올라가는 기분이야!! ✨❤️",
